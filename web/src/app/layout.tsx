@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { SiteChrome } from "@/components/SiteChrome";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -68,7 +69,20 @@ export default async function RootLayout({
           ""
       ).toLowerCase() || null
     : null;
-  const avatarUrl = (meta.avatar_url as string) || null;
+  let avatarUrl = (meta.avatar_url as string) || null;
+  if (user) {
+    try {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("profiles")
+        .select("avatar_url, handle")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (data?.avatar_url) avatarUrl = data.avatar_url;
+    } catch {
+      /* keep oauth avatar */
+    }
+  }
 
   return (
     <html

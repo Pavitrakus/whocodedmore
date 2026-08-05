@@ -11,6 +11,9 @@ import { UsageSparkline } from "@/components/UsageSparkline";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { Avatar } from "@/components/Avatar";
 import { GitHubLink } from "@/components/GitHubLink";
+import { AvatarPicker } from "@/components/AvatarPicker";
+import { VibePicker } from "@/components/VibePicker";
+import { FlexCopy } from "@/components/FlexCopy";
 import { PrivacyToggle } from "@/components/PrivacyToggle";
 import {
   formatCompact,
@@ -20,6 +23,7 @@ import {
   type Languages,
 } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import { parseVibe } from "@/lib/avatars";
 import { CopyCommand } from "@/components/CopyCommand";
 import { UsageBreakdown, type AiSource } from "@/components/UsageBreakdown";
 
@@ -62,6 +66,9 @@ export default async function AccountPage() {
     ? profile.ai_sources
     : []) as AiSource[];
   const gh = profile.github_login || profile.handle;
+  const meta = user.user_metadata || {};
+  const githubAvatar = (meta.avatar_url as string) || null;
+  const vibe = parseVibe(profile.bio);
 
   return (
     <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden px-3 py-6 sm:px-4 sm:py-8 md:px-8 md:py-10">
@@ -170,6 +177,21 @@ export default async function AccountPage() {
           Refresh with one command
         </p>
         <CopyCommand />
+      </div>
+
+      <div className="mt-6 grid min-w-0 gap-4 sm:mt-8 lg:grid-cols-2">
+        <AvatarPicker currentUrl={profile.avatar_url} githubUrl={githubAvatar} />
+        <VibePicker initial={vibe} />
+      </div>
+
+      <div className="mt-4 sm:mt-5">
+        <FlexCopy
+          handle={profile.handle}
+          lines={formatLines(profile.total_lines || 0)}
+          tokens={tokens > 0 ? formatCompact(tokens) : "-"}
+          water={formatLiters(waterL)}
+          rank={rank}
+        />
       </div>
 
       <div className="mt-6 grid min-w-0 gap-4 sm:mt-8 lg:grid-cols-2">

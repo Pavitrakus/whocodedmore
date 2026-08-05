@@ -21,6 +21,7 @@ export type Profile = {
   streak_best?: number;
   github_login?: string | null;
   is_bot?: boolean;
+  bio?: string | null;
   ai_sources?: unknown;
   scan_files?: number;
   scan_skipped?: number;

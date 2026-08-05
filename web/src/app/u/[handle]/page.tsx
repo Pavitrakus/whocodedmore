@@ -12,6 +12,7 @@ import { GitHubLink } from "@/components/GitHubLink";
 import { getProfileByHandle } from "@/lib/leaderboard";
 import { formatCompact, formatLines, relativeTime } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import { vibeLabel, parseVibe } from "@/lib/avatars";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,9 @@ export default async function ProfilePage({
             </div>
             <p className="truncate text-[13px] text-[var(--muted)]">
               {profile.display_name}
+              {vibeLabel(parseVibe(profile.bio))
+                ? ` · ${vibeLabel(parseVibe(profile.bio))}`
+                : ""}
               {profile.streak_current
                 ? ` · ${profile.streak_current}d streak`
                 : ""}
