@@ -27,12 +27,10 @@ export function SignInPanel() {
             Continue with GitHub
           </button>
         </form>
-        <form action="/auth/signin?provider=google&next=/app" method="post">
-          <button type="submit" className="btn-outline w-full">
-            <GoogleIcon />
-            Continue with Google
-          </button>
-        </form>
+        <a href="/login/google?next=/app" className="btn-outline w-full">
+          <GoogleIcon />
+          Continue with Google
+        </a>
       </div>
       <p className="mt-5 text-center text-[11px] leading-relaxed text-[var(--muted)]">
         Only line totals leave your machine. Never your code.

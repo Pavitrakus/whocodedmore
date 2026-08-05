@@ -16,17 +16,24 @@ export async function POST(request: Request) {
     (form?.get("provider") as string) ||
     "github") as Provider;
 
-  if (provider !== "github" && provider !== "google") {
+  if (provider === "google") {
+    const n = encodeURIComponent(next);
+    return NextResponse.redirect(`${origin}/login/google?next=${n}`, {
+      status: 302,
+    });
+  }
+
+  if (provider !== "github") {
     return NextResponse.redirect(`${origin}/login?error=provider`, {
       status: 302,
     });
   }
 
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
+    provider: "github",
     options: {
       redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      scopes: provider === "github" ? "read:user" : undefined,
+      scopes: "read:user",
     },
   });
 
