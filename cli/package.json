@@ -1,0 +1,46 @@
+{
+  "name": "whocodedmore",
+  "version": "0.4.2",
+  "description": "Authentic git LOC + AI tokens/cost/water from every major coding CLI. One command, three bars.",
+  "type": "module",
+  "bin": {
+    "whocodedmore": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "cli",
+    "lines-of-code",
+    "leaderboard",
+    "developer",
+    "whocodedmore"
+  ],
+  "homepage": "https://whocodedmore.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pavitrakus/whocodedmore.git"
+  },
+  "author": "Pavitrakus",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "boxen": "^8.0.1",
+    "chalk": "^5.4.1",
+    "commander": "^13.1.0",
+    "open": "^10.1.0",
+    "ora": "^8.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

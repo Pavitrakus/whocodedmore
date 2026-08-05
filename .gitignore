@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Env / secrets
+.env
+.env.local
+.env*.local
+!.env.example
+
+# Debug / OS
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+*.pem
+
+# CLI credentials (never commit)
+**/.whocodedmore/
+.npmrc-publish
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Local scratch / private assets
+IMAGES EXAMPLE/
+scripts/probe-*.cjs
+scripts/verify-sync.cjs
+scripts/dbg-*.cjs
+agent-tools/
+
+# IDE
+.idea/
+.vscode/
+*.swp

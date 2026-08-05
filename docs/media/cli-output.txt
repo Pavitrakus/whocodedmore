@@ -1,0 +1,29 @@
+whocodedmore ┬╖ https://whocodedmore-pavitrakus-projects.vercel.app
+  bowl  Γûá water ┬╖ Γûá tokens + $ ┬╖ Γûá lines   all measured locally
+
+  water ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê 100%  2.02 kL                    0.01 ml/tok ┬╖ cache 0.1├ù
+  fire  ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê 100%  315,150,065 tok ┬╖ $1365.53 Claude Code, Codex, Copilot, OpenΓÇª
+  code  ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê 100%  4,193 lines                64 files ┬╖ 0 skipped
+
+  tools detected  Claude Code ┬╖ Codex ┬╖ Gemini CLI ┬╖ Antigravity ┬╖ Cursor ┬╖ Copilot ┬╖ OpenClaw
+  git roots  ~D:\WHOCOADEDMORE\web
+
+  mix  water + fire + code
+
+
+  local preview (nothing uploaded)
+  scanned: D:\WHOCOADEDMORE
+  files: 64 ┬╖ skipped: 0 ┬╖ integrity b01787712fa244a6008bc3c0
+  water 2.02 kL   fire 315,150,065 tok ┬╖ $1365.53
+    ┬╖ Claude Code      162,472,356 tok ┬╖ $61.18 (list-price)
+    ┬╖ Codex            150,562,081 tok ┬╖ $1297.57 (list-price)
+    ┬╖ Copilot            2,114,334 tok ┬╖ $6.72 (list-price)
+    ┬╖ OpenClaw               1,294 tok ┬╖ $0.07 (logged-cost)
+    ┬╖ Cursor                     0 tok ┬╖ $0.00 (subscription)
+
+  TypeScript          4,173   100%
+  JavaScript             20   0%
+  ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+  total               4,193
+
+Dry run ΓÇö nothing uploaded.
