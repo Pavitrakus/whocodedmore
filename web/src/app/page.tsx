@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { CopyCommand } from "@/components/CopyCommand";
 import { LandingStage } from "@/components/LandingStage";
 import { LiveLines } from "@/components/LiveLines";
+import { LiveWaterFun } from "@/components/LiveWaterFun";
 import { Mark } from "@/components/Mark";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { ToolMarquee } from "@/components/ToolMarquee";
@@ -10,6 +11,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getLeaderboard, getBoardImpact } from "@/lib/leaderboard";
 import { formatCompact, formatLines } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import {
+  glassesFromLiters,
+  humanDaysFromLiters,
+  niceNum,
+} from "@/lib/water-quips";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +46,8 @@ export default async function LandingPage() {
   }
 
   const water = totalWater > 0 ? totalWater : litersFromTokens(totalTokens);
+  const glasses = glassesFromLiters(water);
+  const humanDays = humanDaysFromLiters(water);
 
   return (
     <main className="relative flex min-h-[calc(100dvh-3rem)] w-full min-w-0 flex-1 flex-col overflow-x-hidden sm:min-h-[calc(100dvh-3.5rem)]">
@@ -59,9 +67,24 @@ export default async function LandingPage() {
             <span className="text-[var(--mint)]">more?</span>
           </h1>
           <p className="mt-4 max-w-md text-pretty text-[15px] leading-relaxed text-[var(--muted)]">
-            Run one command. Count every line you&apos;ve written. Climb with
-            friends. No fake flex, just numbers.
+            One command. Real lines, tokens, and water. Climb with friends and
+            watch the board flex in public.
           </p>
+
+          {water > 0 ? (
+            <p className="mt-4 max-w-md text-[13px] leading-relaxed text-[var(--water)]">
+              Right now the board has burned about{" "}
+              <span className="font-mono text-white">{niceNum(glasses)}</span>{" "}
+              glasses of water
+              {humanDays >= 1 ? (
+                <>
+                  {" "}
+                  · ~{niceNum(humanDays)} days of drinking water for one human
+                </>
+              ) : null}
+              .
+            </p>
+          ) : null}
 
           <div className="mt-7 max-w-md sm:mt-8">
             <p className="mb-2 text-[12px] text-[var(--muted)]">Run one command</p>
@@ -121,7 +144,11 @@ export default async function LandingPage() {
             />
           </div>
 
-          <div className="mt-5 overflow-x-auto border border-[var(--line)] bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-[var(--muted)] sm:mt-6">
+          <div className="mt-4 sm:mt-5">
+            <LiveWaterFun initialWater={water} />
+          </div>
+
+          <div className="mt-4 overflow-x-auto border border-[var(--line)] bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-[var(--muted)] sm:mt-5">
             <span className="text-[var(--mint)]">$</span> npx whocodedmore@latest
             <br />
             <span className="text-white/70">→ count · sync · climb</span>

@@ -1,14 +1,22 @@
 import { formatLiters } from "@/lib/site";
 
 /** Everyday comparisons for AI-estimated cooling water (fun, not science class). */
-const GLASS_L = 0.25; // ~250 ml
-const HUMAN_DAY_L = 2; // ~2 L drinking water / day
+export const GLASS_L = 0.25; // ~250 ml
+export const HUMAN_DAY_L = 2; // ~2 L drinking water / day
 const BOTTLE_L = 0.5;
 const FLUSH_L = 6;
 const SHOWER_L = 65;
 const BATH_L = 80;
 const KETTLE_L = 1.5;
 const COFFEE_CUP_L = 0.15; // what's in the mug, not farm footprint
+
+export function glassesFromLiters(liters: number): number {
+  return (Number(liters) || 0) / GLASS_L;
+}
+
+export function humanDaysFromLiters(liters: number): number {
+  return (Number(liters) || 0) / HUMAN_DAY_L;
+}
 
 function hash01(input: string): number {
   let h = 2166136261;
@@ -19,8 +27,10 @@ function hash01(input: string): number {
   return ((h >>> 0) % 10_000) / 10_000;
 }
 
-function niceNum(n: number): string {
+export function niceNum(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}K`;
   if (n >= 100) return Math.round(n).toLocaleString("en-US");
   if (n >= 10) return n.toFixed(0);
   if (n >= 1) return n.toFixed(1);
