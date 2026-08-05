@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSiteUrl } from "@/lib/auth-url";
 
-export async function POST() {
+export async function POST(request: Request) {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const origin = getSiteUrl(request);
   return NextResponse.redirect(origin, { status: 302 });
 }

@@ -1,6 +1,8 @@
 /** Site-wide constants */
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://whocodedmore.com";
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://whocodedmore.com"
+).trim() || "https://whocodedmore.com";
 
 export const GITHUB_URL =
   process.env.NEXT_PUBLIC_GITHUB_URL ||
