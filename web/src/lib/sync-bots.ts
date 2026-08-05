@@ -156,17 +156,21 @@ export async function syncBots(when = new Date()) {
   }
 
   // Hide older demo personas (devraj, etc.)
-  const legacy = [
-    "devraj",
-    "nakul_dev",
-    "aria_codes",
-    "samwright",
-    "maya_py",
-    "kai_go",
-    "rina_rs",
-    "leo_ts",
+  // Hide company-brand bots from the earlier experiment
+  const companyHandles = [
+    "vercel",
+    "supabase",
+    "prisma",
+    "neondatabase",
+    "withastro",
+    "nestjs",
+    "remix-run",
+    "drizzle-team",
   ];
-  await admin.from("profiles").update({ is_public: false }).in("handle", legacy);
+  await admin
+    .from("profiles")
+    .update({ is_public: false })
+    .in("handle", companyHandles);
 
   return { day, results };
 }

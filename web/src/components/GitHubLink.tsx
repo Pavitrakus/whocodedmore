@@ -1,6 +1,6 @@
 "use client";
 
-import { githubProfileUrl } from "@/lib/bots";
+import { BOTS, githubProfileUrl } from "@/lib/bots";
 
 export function GitHubLink({
   login,
@@ -10,6 +10,10 @@ export function GitHubLink({
   className?: string;
 }) {
   if (!login) return null;
+  // Fictional board bots have generated faces; don't pretend they have a GH account.
+  if (BOTS.some((b) => b.handle === login || b.githubLogin === login)) {
+    return null;
+  }
   return (
     <a
       href={githubProfileUrl(login)}

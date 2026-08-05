@@ -1,10 +1,11 @@
 import { litersFromTokens } from "@/lib/site";
 import type { Languages } from "@/lib/types";
 
-/** Pre-listed board accounts with real public GitHub logins (avatars + links always work). */
+/** Pre-listed fictional human board accounts (intelligent bots while the board is small). */
 export type BotPersona = {
   id: string;
   handle: string;
+  /** Same as handle for display; avatars are generated (not real GH accounts). */
   githubLogin: string;
   displayName: string;
   topLanguage: string;
@@ -22,29 +23,95 @@ export type BotPersona = {
 };
 
 /**
- * Real GitHub org/user logins so avatars and profile links resolve.
- * Marked is_bot in DB; used while the early board needs visible activity.
+ * Fake humans with realistic coding/AI habits.
+ * Avatars: DiceBear personas (human faces). Not company brands.
  */
 export const BOTS: BotPersona[] = [
   {
     id: "11111111-1111-1111-1111-111111111101",
-    handle: "vercel",
-    githubLogin: "vercel",
-    displayName: "Vercel",
+    handle: "devraj",
+    githubLogin: "devraj",
+    displayName: "Dev Raj",
     topLanguage: "TypeScript",
-    languages: { TypeScript: 980_000, MDX: 120_000, CSS: 80_000 },
-    baseLines: 1_384_200,
-    baseTokens: 58_200_000,
-    baseCost: 712,
-    baseStreak: 28,
+    languages: { TypeScript: 920_000, Go: 140_000, CSS: 60_000 },
+    baseLines: 1_354_200,
+    baseTokens: 52_400_000,
+    baseCost: 648,
+    baseStreak: 18,
     pace: 1.2,
+    sources: [
+      {
+        source: "Cursor",
+        share: 0.55,
+        models: [
+          { model: "claude-4-sonnet", share: 0.6 },
+          { model: "gpt-5", share: 0.4 },
+        ],
+      },
+      {
+        source: "Claude Code",
+        share: 0.3,
+        models: [{ model: "claude-4-sonnet", share: 1 }],
+      },
+      {
+        source: "Codex",
+        share: 0.15,
+        models: [{ model: "gpt-5", share: 1 }],
+      },
+    ],
+  },
+  {
+    id: "11111111-1111-1111-1111-111111111102",
+    handle: "aria_codes",
+    githubLogin: "aria_codes",
+    displayName: "Aria Nakamura",
+    topLanguage: "TypeScript",
+    languages: { TypeScript: 780_000, Rust: 210_000, MDX: 90_000 },
+    baseLines: 1_218_600,
+    baseTokens: 38_900_000,
+    baseCost: 472,
+    baseStreak: 22,
+    pace: 1.1,
+    sources: [
+      {
+        source: "Claude Code",
+        share: 0.45,
+        models: [
+          { model: "claude-4-opus", share: 0.4 },
+          { model: "claude-4-sonnet", share: 0.6 },
+        ],
+      },
+      {
+        source: "Cursor",
+        share: 0.4,
+        models: [{ model: "claude-4-sonnet", share: 1 }],
+      },
+      {
+        source: "Gemini CLI",
+        share: 0.15,
+        models: [{ model: "gemini-2.5-pro", share: 1 }],
+      },
+    ],
+  },
+  {
+    id: "11111111-1111-1111-1111-111111111103",
+    handle: "maya_py",
+    githubLogin: "maya_py",
+    displayName: "Maya Okonkwo",
+    topLanguage: "Python",
+    languages: { Python: 860_000, TypeScript: 180_000, Shell: 40_000 },
+    baseLines: 1_142_900,
+    baseTokens: 44_200_000,
+    baseCost: 510,
+    baseStreak: 14,
+    pace: 1.25,
     sources: [
       {
         source: "Cursor",
         share: 0.5,
         models: [
-          { model: "claude-4-sonnet", share: 0.55 },
-          { model: "gpt-5", share: 0.45 },
+          { model: "claude-4-sonnet", share: 0.5 },
+          { model: "gpt-5", share: 0.5 },
         ],
       },
       {
@@ -60,30 +127,27 @@ export const BOTS: BotPersona[] = [
     ],
   },
   {
-    id: "11111111-1111-1111-1111-111111111102",
-    handle: "supabase",
-    githubLogin: "supabase",
-    displayName: "Supabase",
-    topLanguage: "TypeScript",
-    languages: { TypeScript: 720_000, PLpgSQL: 310_000, Rust: 90_000 },
-    baseLines: 1_258_400,
-    baseTokens: 41_800_000,
-    baseCost: 498,
-    baseStreak: 24,
-    pace: 1.1,
+    id: "11111111-1111-1111-1111-111111111104",
+    handle: "kai_go",
+    githubLogin: "kai_go",
+    displayName: "Kai Ortega",
+    topLanguage: "Go",
+    languages: { Go: 640_000, TypeScript: 220_000, Rust: 90_000 },
+    baseLines: 998_300,
+    baseTokens: 27_600_000,
+    baseCost: 312,
+    baseStreak: 11,
+    pace: 0.95,
     sources: [
       {
         source: "Cursor",
         share: 0.4,
-        models: [
-          { model: "claude-4-sonnet", share: 0.5 },
-          { model: "gpt-5", share: 0.5 },
-        ],
+        models: [{ model: "claude-4-sonnet", share: 1 }],
       },
       {
         source: "Claude Code",
         share: 0.35,
-        models: [{ model: "claude-4-opus", share: 1 }],
+        models: [{ model: "claude-4-sonnet", share: 1 }],
       },
       {
         source: "GitHub Copilot",
@@ -93,16 +157,16 @@ export const BOTS: BotPersona[] = [
     ],
   },
   {
-    id: "11111111-1111-1111-1111-111111111103",
-    handle: "prisma",
-    githubLogin: "prisma",
-    displayName: "Prisma",
-    topLanguage: "TypeScript",
-    languages: { TypeScript: 860_000, Rust: 180_000, Go: 40_000 },
-    baseLines: 1_162_900,
-    baseTokens: 33_400_000,
-    baseCost: 402,
-    baseStreak: 19,
+    id: "11111111-1111-1111-1111-111111111105",
+    handle: "samwright",
+    githubLogin: "samwright",
+    displayName: "Sam Wright",
+    topLanguage: "JavaScript",
+    languages: { JavaScript: 520_000, TypeScript: 310_000, CSS: 140_000 },
+    baseLines: 1_068_700,
+    baseTokens: 31_400_000,
+    baseCost: 358,
+    baseStreak: 16,
     pace: 1.0,
     sources: [
       {
@@ -111,34 +175,67 @@ export const BOTS: BotPersona[] = [
         models: [{ model: "claude-4-sonnet", share: 1 }],
       },
       {
-        source: "Claude Code",
+        source: "GitHub Copilot",
         share: 0.25,
+        models: [{ model: "gpt-4.1", share: 1 }],
+      },
+      {
+        source: "Claude Code",
+        share: 0.2,
+        models: [{ model: "claude-4-sonnet", share: 1 }],
+      },
+    ],
+  },
+  {
+    id: "11111111-1111-1111-1111-111111111106",
+    handle: "rina_rs",
+    githubLogin: "rina_rs",
+    displayName: "Rina Sato",
+    topLanguage: "Rust",
+    languages: { Rust: 710_000, TypeScript: 120_000, C: 50_000 },
+    baseLines: 924_100,
+    baseTokens: 19_800_000,
+    baseCost: 224,
+    baseStreak: 27,
+    pace: 0.85,
+    sources: [
+      {
+        source: "Claude Code",
+        share: 0.5,
+        models: [{ model: "claude-4-sonnet", share: 1 }],
+      },
+      {
+        source: "Cursor",
+        share: 0.35,
         models: [{ model: "claude-4-sonnet", share: 1 }],
       },
       {
         source: "Codex",
-        share: 0.2,
+        share: 0.15,
         models: [{ model: "gpt-5", share: 1 }],
       },
     ],
   },
   {
-    id: "11111111-1111-1111-1111-111111111104",
-    handle: "neondatabase",
-    githubLogin: "neondatabase",
-    displayName: "Neon",
-    topLanguage: "Rust",
-    languages: { Rust: 640_000, TypeScript: 280_000, Go: 70_000 },
-    baseLines: 1_048_300,
-    baseTokens: 29_100_000,
-    baseCost: 356,
-    baseStreak: 15,
-    pace: 1.05,
+    id: "11111111-1111-1111-1111-111111111107",
+    handle: "nakul_dev",
+    githubLogin: "nakul_dev",
+    displayName: "Nakul Mehta",
+    topLanguage: "Python",
+    languages: { Python: 690_000, TypeScript: 200_000, SQL: 80_000 },
+    baseLines: 1_180_400,
+    baseTokens: 41_200_000,
+    baseCost: 486,
+    baseStreak: 9,
+    pace: 1.15,
     sources: [
       {
         source: "Cursor",
         share: 0.45,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
+        models: [
+          { model: "claude-4-sonnet", share: 0.55 },
+          { model: "gemini-2.5-pro", share: 0.45 },
+        ],
       },
       {
         source: "Claude Code",
@@ -153,101 +250,16 @@ export const BOTS: BotPersona[] = [
     ],
   },
   {
-    id: "11111111-1111-1111-1111-111111111105",
-    handle: "withastro",
-    githubLogin: "withastro",
-    displayName: "Astro",
-    topLanguage: "TypeScript",
-    languages: { TypeScript: 520_000, MDX: 190_000, CSS: 140_000 },
-    baseLines: 918_700,
-    baseTokens: 24_600_000,
-    baseCost: 278,
-    baseStreak: 12,
-    pace: 0.95,
-    sources: [
-      {
-        source: "Cursor",
-        share: 0.5,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-      {
-        source: "GitHub Copilot",
-        share: 0.3,
-        models: [{ model: "gpt-4.1", share: 1 }],
-      },
-      {
-        source: "Claude Code",
-        share: 0.2,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-    ],
-  },
-  {
-    id: "11111111-1111-1111-1111-111111111106",
-    handle: "nestjs",
-    githubLogin: "nestjs",
-    displayName: "NestJS",
-    topLanguage: "TypeScript",
-    languages: { TypeScript: 710_000, JavaScript: 90_000, Shell: 30_000 },
-    baseLines: 1_012_100,
-    baseTokens: 21_400_000,
-    baseCost: 241,
-    baseStreak: 17,
-    pace: 0.9,
-    sources: [
-      {
-        source: "Cursor",
-        share: 0.55,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-      {
-        source: "Claude Code",
-        share: 0.45,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-    ],
-  },
-  {
-    id: "11111111-1111-1111-1111-111111111107",
-    handle: "remix-run",
-    githubLogin: "remix-run",
-    displayName: "Remix",
-    topLanguage: "TypeScript",
-    languages: { TypeScript: 580_000, JavaScript: 160_000, CSS: 70_000 },
-    baseLines: 842_400,
-    baseTokens: 18_200_000,
-    baseCost: 198,
-    baseStreak: 11,
-    pace: 0.85,
-    sources: [
-      {
-        source: "Claude Code",
-        share: 0.45,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-      {
-        source: "Cursor",
-        share: 0.35,
-        models: [{ model: "claude-4-sonnet", share: 1 }],
-      },
-      {
-        source: "Codex",
-        share: 0.2,
-        models: [{ model: "gpt-5", share: 1 }],
-      },
-    ],
-  },
-  {
     id: "11111111-1111-1111-1111-111111111108",
-    handle: "drizzle-team",
-    githubLogin: "drizzle-team",
-    displayName: "Drizzle",
+    handle: "leo_ts",
+    githubLogin: "leo_ts",
+    displayName: "Leo Tran",
     topLanguage: "TypeScript",
-    languages: { TypeScript: 490_000, SQL: 120_000, JavaScript: 40_000 },
-    baseLines: 728_600,
-    baseTokens: 15_800_000,
-    baseCost: 172,
-    baseStreak: 9,
+    languages: { TypeScript: 580_000, CSS: 160_000, HTML: 70_000 },
+    baseLines: 812_600,
+    baseTokens: 16_400_000,
+    baseCost: 178,
+    baseStreak: 7,
     pace: 0.8,
     sources: [
       {
@@ -264,11 +276,20 @@ export const BOTS: BotPersona[] = [
   },
 ];
 
+/** Human-looking generated avatar (not a company logo). */
 export function githubAvatarUrl(login: string) {
-  return `https://github.com/${login}.png?size=160`;
+  return `https://api.dicebear.com/9.x/personas/png?seed=${encodeURIComponent(login)}&size=160`;
 }
 
+/**
+ * For bots we deep-link to their public whocodedmore profile (handles are fictional).
+ * Real users still use github.com/{login} via GitHubLink when github_login is a real account.
+ */
 export function githubProfileUrl(login: string) {
+  const isBot = BOTS.some(
+    (b) => b.handle === login || b.githubLogin === login
+  );
+  if (isBot) return `https://whocodedmore.com/u/${login}`;
   return `https://github.com/${login}`;
 }
 
