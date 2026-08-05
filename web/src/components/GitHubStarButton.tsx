@@ -21,7 +21,7 @@ export function GitHubStarButton({
         className ||
         (compact
           ? "inline-flex h-8 items-center gap-1.5 border border-[var(--line)] bg-[#0a0a0a] px-2.5 text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white"
-          : "btn-outline inline-flex w-full gap-2 sm:w-auto")
+          : "btn-outline inline-flex w-full shrink-0 items-center justify-center gap-2 sm:w-auto sm:flex-1")
       }
       aria-label="Star on GitHub"
     >
@@ -30,8 +30,9 @@ export function GitHubStarButton({
         <span className={labelClassName || undefined}>Star</span>
       ) : (
         <>
-          <span>Star on GitHub</span>
-          <span className={`text-[var(--muted)] ${labelClassName}`}>
+          <span className="sm:hidden">Star</span>
+          <span className="hidden sm:inline">Star on GitHub</span>
+          <span className={`hidden text-[var(--muted)] md:inline ${labelClassName}`}>
             · open source
           </span>
         </>

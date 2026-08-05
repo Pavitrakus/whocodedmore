@@ -88,7 +88,7 @@ export function ResizableProfileRail({
       </aside>
 
       {/* Mobile / tablet: full-width stacked card */}
-      <div className="min-w-0 border-b border-[var(--line)] p-5 lg:hidden">
+      <div className="min-w-0 overflow-x-hidden border-b border-[var(--line)] p-3 sm:p-5 lg:hidden">
         {children}
       </div>
     </>

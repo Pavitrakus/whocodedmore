@@ -159,7 +159,7 @@ export default async function AppBoardPage({
         <GitHubStarButton compact className="inline-flex h-9 w-full items-center justify-center gap-1.5 border border-[var(--line)] text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white" />
       </div>
 
-      <p className="mt-6 text-[11px] text-[var(--muted)]">
+      <p className="mt-6 hidden text-[11px] text-[var(--muted)] lg:block">
         Drag the right edge to resize this panel
       </p>
     </>

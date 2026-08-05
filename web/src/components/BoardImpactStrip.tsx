@@ -64,20 +64,20 @@ export function BoardImpactStrip({
   };
 
   return (
-    <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:grid-cols-3 xl:grid-cols-5">
       {tiles.map((t) => (
         <div
           key={t.label}
-          className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] px-3 py-2.5"
+          className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] px-2.5 py-2 sm:px-3 sm:py-2.5"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 ${bar[t.tone]}`} />
-            <div className="text-[9px] uppercase tracking-[0.12em] text-[var(--muted)]">
+            <div className="truncate text-[9px] uppercase tracking-[0.12em] text-[var(--muted)]">
               {t.label}
             </div>
           </div>
           <div
-            className={`mt-1 truncate font-mono text-lg ${accent[t.tone]}`}
+            className={`mt-1 truncate font-mono text-base sm:text-lg ${accent[t.tone]}`}
           >
             {t.value}
           </div>

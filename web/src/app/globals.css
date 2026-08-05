@@ -30,8 +30,22 @@
 html,
 body {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--fg);
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+.btn-white,
+.btn-outline {
+  max-width: 100%;
 }
 
 body {

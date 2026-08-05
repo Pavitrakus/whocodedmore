@@ -68,12 +68,9 @@ export default async function LandingPage() {
             <CopyCommand />
           </div>
 
-          <div className="mt-7 flex w-full max-w-md flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap">
-            <Link href="/login" className="btn-white w-full sm:w-auto">
+          <div className="mt-7 flex w-full max-w-md flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-stretch">
+            <Link href="/login" className="btn-white w-full sm:flex-1">
               Get started →
-            </Link>
-            <Link href="/login" className="btn-outline w-full sm:w-auto">
-              Sign in
             </Link>
             <GitHubStarButton />
           </div>

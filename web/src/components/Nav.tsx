@@ -104,7 +104,7 @@ export function Nav({
             </Link>
           </div>
         ) : (
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <GitHubStarButton
               compact
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--line)] bg-[#0a0a0a] text-[var(--muted)] transition hover:border-[#444] hover:text-white sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-[12px]"
@@ -115,12 +115,6 @@ export function Nav({
               className="hidden text-[13px] text-[var(--muted)] hover:text-white md:inline"
             >
               Docs
-            </Link>
-            <Link
-              href="/login"
-              className="hidden text-[13px] text-[var(--muted)] hover:text-white sm:inline"
-            >
-              Sign in
             </Link>
             <Link
               href="/login"
