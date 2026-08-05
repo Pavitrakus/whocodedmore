@@ -24,8 +24,10 @@ import {
 } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
 import { parseVibe } from "@/lib/avatars";
+import { waterQuip } from "@/lib/water-quips";
 import { CopyCommand } from "@/components/CopyCommand";
 import { UsageBreakdown, type AiSource } from "@/components/UsageBreakdown";
+import { WaterRealization } from "@/components/WaterRealization";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Account" };
@@ -120,7 +122,7 @@ export default async function AccountPage() {
           {
             l: "Water",
             v: formatLiters(waterL),
-            h: "0.01 ml / token · cache 0.1×",
+            h: waterQuip(waterL, profile.handle)?.short || "0.01 ml / token",
             tone: "water" as const,
           },
           {
@@ -170,6 +172,10 @@ export default async function AccountPage() {
             ) : null}
           </div>
         ))}
+      </div>
+
+      <div className="mt-3">
+        <WaterRealization liters={waterL} seed={profile.handle} />
       </div>
 
       <div className="mt-6 max-w-xl sm:mt-8">

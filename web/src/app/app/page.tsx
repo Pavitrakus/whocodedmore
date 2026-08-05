@@ -12,6 +12,7 @@ import { ensureProfile } from "@/lib/profile";
 import { InstantLink } from "@/components/InstantLink";
 import { CopyCommand } from "@/components/CopyCommand";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import { waterQuip } from "@/lib/water-quips";
 import { Avatar } from "@/components/Avatar";
 import { GitHubLink } from "@/components/GitHubLink";
 
@@ -110,7 +111,7 @@ export default async function AppBoardPage({
           <Stat
             label="Water"
             value={formatLiters(myWater)}
-            sub="0.01 ml/tok"
+            sub={waterQuip(myWater, profile.handle)?.short || "0.01 ml/tok"}
             tone="water"
           />
           <Stat

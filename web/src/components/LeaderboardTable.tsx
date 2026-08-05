@@ -12,6 +12,7 @@ import {
   type LeaderboardEntry,
 } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import { waterQuip } from "@/lib/water-quips";
 
 const LANGS = [
   "All",
@@ -274,10 +275,12 @@ export function LeaderboardTable({
                   ? Number(e.water_liters)
                   : litersFromTokens(tokens);
               const gh = e.github_login || e.handle;
+              const quip = waterQuip(water, e.handle);
               return (
                 <tr
                   key={e.id}
                   className="border-b border-[var(--line)] transition hover:bg-white/[0.03]"
+                  title={quip?.line}
                 >
                   <td className="sticky left-0 z-[1] bg-[#050505] px-2.5 py-2.5 font-mono text-[var(--muted)] sm:static sm:px-3 sm:py-3 md:px-4">
                     {e.rank}
@@ -295,6 +298,11 @@ export function LeaderboardTable({
                           </Link>
                           <GitHubLink login={gh} />
                         </div>
+                        {quip ? (
+                          <p className="mt-0.5 max-w-[11rem] truncate text-[10px] text-[var(--water)]/70 sm:max-w-[14rem]">
+                            {quip.short}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </td>
@@ -315,7 +323,10 @@ export function LeaderboardTable({
                   <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--tokens)] sm:px-3 sm:py-3 md:px-4">
                     {cost > 0 ? `$${cost.toFixed(2)}` : "-"}
                   </td>
-                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--water)] sm:px-3 sm:py-3 md:px-4">
+                  <td
+                    className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--water)] sm:px-3 sm:py-3 md:px-4"
+                    title={quip?.line}
+                  >
                     {water > 0 ? formatLiters(water) : "-"}
                   </td>
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-[var(--muted)] sm:px-3 sm:py-3 md:px-4">

@@ -9,10 +9,12 @@ import { UsageSparkline } from "@/components/UsageSparkline";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { Avatar } from "@/components/Avatar";
 import { GitHubLink } from "@/components/GitHubLink";
+import { WaterRealization } from "@/components/WaterRealization";
 import { getProfileByHandle } from "@/lib/leaderboard";
 import { formatCompact, formatLines, relativeTime } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
 import { vibeLabel, parseVibe } from "@/lib/avatars";
+import { waterQuip } from "@/lib/water-quips";
 
 export const dynamic = "force-dynamic";
 
@@ -138,10 +140,14 @@ export default async function ProfilePage({
           <Metric
             label="Water"
             value={formatLiters(water)}
-            hint="0.01 ml / token"
+            hint={
+              waterQuip(water, profile.handle)?.short || "0.01 ml / token"
+            }
             tone="water"
           />
         </div>
+
+        <WaterRealization liters={water} seed={profile.handle} />
 
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
           <div className="border border-[var(--line)] bg-[#050505] p-5">
