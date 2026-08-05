@@ -102,9 +102,7 @@ export function LeaderboardTable({
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const filterCount =
-    (currentPeriod !== "all" ? 1 : 0) +
-    (currentSort !== "lines" ? 1 : 0) +
-    (current ? 1 : 0);
+    (currentSort !== "lines" ? 1 : 0) + (current ? 1 : 0);
 
   function push(next: { lang?: string; period?: string; sort?: string }) {
     const params = new URLSearchParams();
@@ -123,107 +121,99 @@ export function LeaderboardTable({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setFiltersOpen(false);
     }
+    function onPointer(e: MouseEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("[data-board-filters]")) return;
+      setFiltersOpen(false);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointer);
+    };
   }, [filtersOpen]);
 
   const sortLabel =
     SORTS.find((s) => s.id === currentSort)?.label || "Lines";
-  const periodLabel =
-    PERIODS.find((p) => p.id === currentPeriod)?.label || "All";
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      {/* Mobile toolbar: summary + filter icon */}
-      <div className="mb-3 flex items-center justify-between gap-2 sm:hidden">
-        <p className="min-w-0 truncate text-[12px] text-[var(--muted)]">
-          <span className="text-white">{sortLabel}</span>
-          <span className="mx-1.5 text-[#333]">·</span>
-          {periodLabel}
-          {current ? (
-            <>
-              <span className="mx-1.5 text-[#333]">·</span>
-              {current}
-            </>
-          ) : null}
-        </p>
+      {/* Days chips + Filters */}
+      <div
+        className="relative mb-3 flex min-w-0 items-center gap-2 sm:mb-4"
+        data-board-filters
+      >
+        <div className="min-w-0 flex-1">
+          <ChipRow>
+            {PERIODS.map((p, i) => {
+              const active = currentPeriod === p.id;
+              const full = PERIODS_FULL[i];
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => push({ period: p.id })}
+                  className={chipClass(active)}
+                  title={full.label}
+                >
+                  <span className="sm:hidden">{p.label}</span>
+                  <span className="hidden sm:inline">{full.label}</span>
+                </button>
+              );
+            })}
+          </ChipRow>
+        </div>
         <button
           type="button"
-          onClick={() => setFiltersOpen(true)}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-[var(--line)] bg-[#0a0a0a] px-3 text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white"
+          onClick={() => setFiltersOpen((v) => !v)}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-[var(--line)] bg-[#0a0a0a] px-2.5 text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white sm:px-3"
           aria-label="Open filters"
+          aria-expanded={filtersOpen}
         >
-          <FilterIcon />
-          Filters
+          <FilterIcon open={filtersOpen} />
+          <span className="hidden sm:inline">Filters</span>
           {filterCount > 0 ? (
-            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center bg-[var(--mint)] px-1 font-mono text-[10px] text-black">
+            <span className="inline-flex h-4 min-w-4 items-center justify-center bg-[var(--mint)] px-1 font-mono text-[10px] text-black">
               {filterCount}
             </span>
           ) : null}
         </button>
+
+        {/* Desktop dropdown */}
+        {filtersOpen ? (
+          <div className="absolute right-0 top-[calc(100%+6px)] z-40 hidden w-[min(100%,22rem)] border border-[var(--line)] bg-[#0a0a0a] p-4 shadow-2xl sm:block">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[13px] font-medium text-white">Filters</h2>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="text-[12px] text-[var(--muted)] hover:text-white"
+              >
+                Close
+              </button>
+            </div>
+            <FilterBody
+              current={current}
+              currentSort={currentSort}
+              push={push}
+              chipClass={chipClass}
+            />
+          </div>
+        ) : null}
       </div>
 
-      {/* Desktop: keep chips inline */}
-      <div className="mb-2.5 hidden sm:mb-3 sm:block">
-        <ChipRow>
-          {PERIODS.map((p, i) => {
-            const active = currentPeriod === p.id;
-            const full = PERIODS_FULL[i];
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => push({ period: p.id })}
-                className={chipClass(active)}
-                title={full.label}
-              >
-                {full.label}
-              </button>
-            );
-          })}
-        </ChipRow>
-      </div>
-
-      <div className="mb-2.5 hidden min-w-0 items-center gap-2 sm:mb-3 sm:flex">
-        <span className="shrink-0 text-[11px] uppercase tracking-wider text-[var(--muted)]">
-          Rank by
-        </span>
-        <ChipRow>
-          {SORTS.map((s) => {
-            const active = currentSort === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => push({ sort: s.id })}
-                className={chipClass(active, "tokens")}
-              >
-                {s.label}
-              </button>
-            );
-          })}
-        </ChipRow>
-      </div>
-
-      <div className="mb-3 hidden sm:mb-4 sm:block">
-        <ChipRow>
-          {LANGS.map((lang) => {
-            const active =
-              (lang === "All" && !current) ||
-              lang.toLowerCase() === current.toLowerCase();
-            return (
-              <button
-                key={lang}
-                type="button"
-                onClick={() => push({ lang: lang === "All" ? "" : lang })}
-                className={chipClass(active)}
-              >
-                {lang}
-              </button>
-            );
-          })}
-        </ChipRow>
-      </div>
+      {(currentSort !== "lines" || current) && (
+        <p className="mb-2 text-[11px] text-[var(--muted)]">
+          Ranked by <span className="text-white">{sortLabel}</span>
+          {current ? (
+            <>
+              {" "}
+              · <span className="text-white">{current}</span>
+            </>
+          ) : null}
+        </p>
+      )}
 
       {currentPeriod !== "all" &&
       currentSort !== "lines" &&
@@ -363,70 +353,72 @@ export function LeaderboardTable({
                 Done
               </button>
             </div>
-
-            <section className="mb-5">
-              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                Period
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {PERIODS.map((p, i) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => push({ period: p.id })}
-                    className={chipClass(currentPeriod === p.id)}
-                  >
-                    {PERIODS_FULL[i].label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="mb-5">
-              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                Rank by
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {SORTS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => push({ sort: s.id })}
-                    className={chipClass(currentSort === s.id, "tokens")}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="mb-2">
-              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                Language
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {LANGS.map((lang) => {
-                  const active =
-                    (lang === "All" && !current) ||
-                    lang.toLowerCase() === current.toLowerCase();
-                  return (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() =>
-                        push({ lang: lang === "All" ? "" : lang })
-                      }
-                      className={chipClass(active)}
-                    >
-                      {lang}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            <FilterBody
+              current={current}
+              currentSort={currentSort}
+              push={push}
+              chipClass={chipClass}
+            />
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FilterBody({
+  current,
+  currentSort,
+  push,
+  chipClass,
+}: {
+  current: string;
+  currentSort: string;
+  push: (next: { lang?: string; period?: string; sort?: string }) => void;
+  chipClass: (active: boolean, accent?: "tokens" | "plain") => string;
+}) {
+  return (
+    <>
+      <section className="mb-5">
+        <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
+          Rank by
+        </h3>
+        <div className="flex flex-wrap gap-1.5">
+          {SORTS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => push({ sort: s.id })}
+              className={chipClass(currentSort === s.id, "tokens")}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mb-1">
+        <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
+          Language
+        </h3>
+        <div className="flex flex-wrap gap-1.5">
+          {LANGS.map((lang) => {
+            const active =
+              (lang === "All" && !current) ||
+              lang.toLowerCase() === current.toLowerCase();
+            return (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => push({ lang: lang === "All" ? "" : lang })}
+                className={chipClass(active)}
+              >
+                {lang}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
