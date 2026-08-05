@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * whocodedmore — authentic local LOC + AI usage (tokens/$#/water) → board.
+ * whocodedmore - authentic local LOC + AI usage (tokens/$#/water) → board.
  */
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
@@ -23,7 +23,7 @@ import {
 
 const mint = chalk.hex(COL.code);
 const water = chalk.hex(COL.water);
-const fire = chalk.hex(COL.fire);
+const amber = chalk.hex(COL.tokens);
 const muted = chalk.hex("#A1A1AA");
 
 function fmt(n: number) {
@@ -31,7 +31,7 @@ function fmt(n: number) {
 }
 
 function fmtWater(liters: number) {
-  if (!liters || liters <= 0) return "—";
+  if (!liters || liters <= 0) return "-";
   if (liters < 1) return `${Math.round(liters * 1000)} ml`;
   if (liters < 1000) return `${liters.toFixed(2)} L`;
   return `${(liters / 1000).toFixed(2)} kL`;
@@ -142,7 +142,7 @@ async function runSync(opts: {
   printBowlLegend();
   console.log();
 
-  // ── 1. WATER + FIRE from local AI agent logs ──────────────────────
+  // ── 1. WATER + TOKENS from local AI agent logs (+ Cursor dashboard) ─
   let ai = {
     tokens: 0,
     costUsd: 0,
@@ -158,6 +158,12 @@ async function runSync(opts: {
       models?: { model: string; tokens: number; costUsd: number }[];
       note?: string;
     }[],
+    daily: [] as {
+      date: string;
+      tokens: number;
+      costUsd: number;
+      waterLiters: number;
+    }[],
     method: "skipped",
     notes: [] as string[],
     detected: [] as string[],
@@ -168,16 +174,16 @@ async function runSync(opts: {
 
   if (!opts.skipAi) {
     try {
-      ai = scanAiUsage((p) => {
+      ai = await scanAiUsage((p) => {
         bowl.update({
           water: {
             ratio: p.ratio,
             value: fmtWater(p.waterLiters),
             note: p.source === "done" ? "verified rate" : p.source,
           },
-          fire: {
+          tokens: {
             ratio: p.ratio,
-            value: `${fmt(p.tokens)} tok · $${p.costUsd.toFixed(2)}`,
+            value: `${fmt(p.tokens)} · $${p.costUsd.toFixed(2)}`,
             note: p.file || p.source,
           },
         });
@@ -194,9 +200,9 @@ async function runSync(opts: {
         value: fmtWater(ai.waterLiters),
         note: opts.skipAi ? "skipped" : "0.01 ml/tok · cache 0.1×",
       },
-      fire: {
+      tokens: {
         ratio: 1,
-        value: `${fmt(ai.tokens)} tok · $${ai.costUsd.toFixed(2)}`,
+        value: `${fmt(ai.tokens)} · $${ai.costUsd.toFixed(2)}`,
         note: opts.skipAi
           ? "skipped"
           : ai.bySource.length
@@ -207,7 +213,7 @@ async function runSync(opts: {
     true
   );
 
-  // ── 2. CODE — authentic LOC ───────────────────────────────────────
+  // ── 2. CODE - authentic LOC ───────────────────────────────────────
   const local = countLines(dirs, (p) => {
     bowl.update({
       code:
@@ -273,7 +279,7 @@ async function runSync(opts: {
     );
     console.log(
       muted(
-        "  AI water/tokens still come from local agent logs — that part is independent."
+        "  AI water/tokens still come from local agent logs - that part is independent."
       )
     );
     console.log();
@@ -289,7 +295,7 @@ async function runSync(opts: {
   let total_lines = local.total_lines;
   let githubNote = "";
 
-  // Step 2 — optional fast GitHub language estimate (API, no clone)
+  // Step 2 - optional fast GitHub language estimate (API, no clone)
   let wantGithub = Boolean(opts.github);
   if (
     !opts.github &&
@@ -301,7 +307,7 @@ async function runSync(opts: {
     console.log();
     console.log(
       muted(
-        "  Step 2 · GitHub (fast, public repos via API — no clone, no whole-PC scan)"
+        "  Step 2 · GitHub (fast, public repos via API - no clone, no whole-PC scan)"
       )
     );
     const rl = createInterface({ input, output });
@@ -329,7 +335,7 @@ async function runSync(opts: {
     }
     if (!handle) {
       console.log(
-        muted("  Skip GitHub — sign in first so we know your handle.")
+        muted("  Skip GitHub - sign in first so we know your handle.")
       );
     } else {
       console.log(muted(`  GitHub API · @${handle} (no clone)…`));
@@ -354,7 +360,7 @@ async function runSync(opts: {
   console.log();
   console.log(
     muted("  mix") +
-      `  ${water("water")} + ${fire("fire")} + ${mint("code")}${githubNote}`
+      `  ${water("water")} + ${amber("tokens")} + ${mint("code")}${githubNote}`
   );
   console.log();
 
@@ -377,7 +383,7 @@ async function runSync(opts: {
       skipped: local.skipped,
       integrity: local.integrity,
     });
-    if (opts.dryRun) console.log(muted("Dry run — nothing uploaded."));
+    if (opts.dryRun) console.log(muted("Dry run - nothing uploaded."));
     return;
   }
 
@@ -398,6 +404,7 @@ async function runSync(opts: {
         ai_tokens: ai.tokens,
         ai_estimated_cost: ai.costUsd,
         water_liters: ai.waterLiters,
+        ai_daily: ai.daily,
         scan: {
           files: local.files,
           skipped: local.skipped,
@@ -457,7 +464,7 @@ program
   )
   .version("0.4.2")
   .option("-d, --dir <paths...>", "directories to scan (default: current folder)")
-  .option("--dry-run", "count and print — upload nothing")
+  .option("--dry-run", "count and print - upload nothing")
   .option("--local", "same as --dry-run (offline preview)")
   .option("--github", "also estimate public GitHub repos via API (no clone)")
   .option("--skip-github", "never ask about GitHub language estimate")

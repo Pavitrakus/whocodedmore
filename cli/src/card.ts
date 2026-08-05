@@ -26,7 +26,7 @@ function padLabel(label: string, width = 20) {
 }
 
 function fmtWater(liters: number) {
-  if (!liters || liters <= 0) return "—";
+  if (!liters || liters <= 0) return "-";
   if (liters < 1) return `${Math.round(liters * 1000)} ml`;
   if (liters < 1000) return `${liters.toFixed(2)} L`;
   return `${(liters / 1000).toFixed(2)} kL`;
@@ -35,7 +35,7 @@ function fmtWater(liters: number) {
 export function printCard(data: CardData) {
   const mint = chalk.hex(COL.code);
   const water = chalk.hex(COL.water);
-  const fire = chalk.hex(COL.fire);
+  const amber = chalk.hex(COL.tokens);
   const muted = chalk.hex("#A1A1AA");
   const white = chalk.white;
 
@@ -44,7 +44,7 @@ export function printCard(data: CardData) {
       ? `${data.top_language}${
           data.top_language_share ? ` (${data.top_language_share}%)` : ""
         }`
-      : "—";
+      : "-";
 
   const aboveLine = data.above
     ? `Just above you  →  @${data.above.handle.padEnd(12)} ${fmt(data.above.total_lines)}`
@@ -54,20 +54,20 @@ export function printCard(data: CardData) {
     ? `Just below you  →  @${data.below.handle.padEnd(12)} ${fmt(data.below.total_lines)}`
     : `Just below you  →  end of board`;
 
-  const tokens = Number(data.ai_tokens) || 0;
+  const tok = Number(data.ai_tokens) || 0;
   const spend = Number(data.ai_estimated_cost) || 0;
   const waterL = Number(data.water_liters) || 0;
 
   const body = [
     mint("  whocodedmore"),
-    muted("  water · fire · code"),
+    muted("  water · tokens · code"),
     "",
     `  ${padLabel("Total Lines")} : ${white(fmt(data.total_lines))}`,
     `  ${padLabel("Global Rank")} : ${mint(`#${data.rank}`)}${muted(` of ${fmt(data.total_devs)}`)}`,
     `  ${padLabel("Top Language")} : ${white(top)}`,
-    `  ${padLabel("Tokens burned")} : ${fire(tokens > 0 ? fmt(tokens) : "—")}`,
-    `  ${padLabel("Money burned")} : ${fire(spend > 0 ? `$${spend.toFixed(2)}` : "—")}`,
-    `  ${padLabel("Water used")} : ${water(fmtWater(waterL))}`,
+    `  ${padLabel("Tokens")} : ${amber(tok > 0 ? fmt(tok) : "-")}`,
+    `  ${padLabel("Spend")} : ${amber(spend > 0 ? `$${spend.toFixed(2)}` : "-")}`,
+    `  ${padLabel("Water")} : ${water(fmtWater(waterL))}`,
     "",
     `  ${muted(aboveLine)}`,
     `  ${muted(belowLine)}`,
@@ -82,7 +82,7 @@ export function printCard(data: CardData) {
       borderStyle: "single",
     })
   );
-  console.log(muted("  Re-run anytime to refresh — prompts never leave your machine."));
+  console.log(muted("  Re-run anytime to refresh. Prompts never leave your machine."));
 }
 
 export function printLocalPreview(opts: {
@@ -103,12 +103,13 @@ export function printLocalPreview(opts: {
       costUsd: number;
       waterLiters?: number;
       basis?: string;
+      models?: { model: string; tokens: number; costUsd: number }[];
     }[];
   };
 }) {
   const mint = chalk.hex(COL.code);
   const water = chalk.hex(COL.water);
-  const fire = chalk.hex(COL.fire);
+  const amber = chalk.hex(COL.tokens);
   const muted = chalk.hex("#A1A1AA");
   const sorted = Object.entries(opts.languages).sort((a, b) => b[1] - a[1]);
 
@@ -124,18 +125,27 @@ export function printLocalPreview(opts: {
   );
   if (opts.ai) {
     console.log(
-      `  ${water("water")} ${fmtWater(opts.ai.waterLiters)}   ${fire("fire")} ${fmt(
+      `  ${water("water")} ${fmtWater(opts.ai.waterLiters)}   ${amber("tokens")} ${fmt(
         opts.ai.tokens
-      )} tok · $${opts.ai.costUsd.toFixed(2)}`
+      )} · $${opts.ai.costUsd.toFixed(2)}`
     );
     for (const s of opts.ai.bySource.slice(0, 8)) {
       console.log(
         muted(
-          `    · ${s.source.padEnd(13)} ${fmt(s.tokens).padStart(14)} tok · $${s.costUsd.toFixed(2)}${
+          `    · ${s.source.padEnd(13)} ${fmt(s.tokens).padStart(14)} · $${s.costUsd.toFixed(2)}${
             s.basis ? ` (${s.basis})` : ""
           }`
         )
       );
+      if (s.models?.length) {
+        for (const m of s.models.slice(0, 4)) {
+          console.log(
+            muted(
+              `        ${m.model.slice(0, 36).padEnd(36)} ${fmt(m.tokens).padStart(12)} · $${m.costUsd.toFixed(2)}`
+            )
+          );
+        }
+      }
     }
   }
   console.log();

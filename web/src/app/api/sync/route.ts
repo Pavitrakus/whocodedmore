@@ -47,6 +47,7 @@ export async function POST(request: Request) {
     ai_tokens?: number;
     ai_estimated_cost?: number;
     water_liters?: number;
+    ai_daily?: unknown;
     scan?: {
       files?: number;
       skipped?: number;
@@ -63,17 +64,42 @@ export async function POST(request: Request) {
     waterLiters: number;
     sessions: number;
     basis: string;
+    models?: { model: string; tokens: number; costUsd: number }[];
+    note?: string;
   };
 
   const sanitizeSources = (raw: unknown): AiSource[] => {
     if (!Array.isArray(raw)) return [];
     return raw
-      .slice(0, 12)
+      .slice(0, 16)
       .map((item) => {
         const r = (item || {}) as Record<string, unknown>;
+        const modelsRaw = Array.isArray(r.models) ? r.models : [];
+        const models = modelsRaw
+          .slice(0, 12)
+          .map((m) => {
+            const mm = (m || {}) as Record<string, unknown>;
+            return {
+              model: String(mm.model ?? "unknown").slice(0, 80),
+              tokens: Math.min(
+                MAX_TOKENS,
+                Math.max(0, Math.floor(Number(mm.tokens) || 0))
+              ),
+              costUsd:
+                Math.round(
+                  Math.min(MAX_COST, Math.max(0, Number(mm.costUsd) || 0)) * 100
+                ) / 100,
+            };
+          })
+          .filter((m) => m.tokens > 0 || m.costUsd > 0);
+        const note =
+          typeof r.note === "string" ? r.note.slice(0, 160) : undefined;
         return {
           source: String(r.source ?? "unknown").slice(0, 40),
-          tokens: Math.min(MAX_TOKENS, Math.max(0, Math.floor(Number(r.tokens) || 0))),
+          tokens: Math.min(
+            MAX_TOKENS,
+            Math.max(0, Math.floor(Number(r.tokens) || 0))
+          ),
           costUsd:
             Math.round(
               Math.min(MAX_COST, Math.max(0, Number(r.costUsd) || 0)) * 100
@@ -85,10 +111,54 @@ export async function POST(request: Request) {
             ) / 1000,
           sessions: Math.max(0, Math.floor(Number(r.sessions) || 0)),
           basis: String(r.basis ?? "none").slice(0, 20),
+          models: models.length ? models : undefined,
+          note,
         };
       })
-      .filter((s) => s.tokens > 0 || s.costUsd > 0)
+      .filter((s) => s.tokens > 0 || s.costUsd > 0 || Boolean(s.note))
       .sort((a, b) => b.tokens - a.tokens);
+  };
+
+  type DailyRow = {
+    date: string;
+    tokens: number;
+    costUsd: number;
+    waterLiters: number;
+  };
+
+  const sanitizeDaily = (raw: unknown): DailyRow[] => {
+    if (!Array.isArray(raw)) return [];
+    const byDate = new Map<string, DailyRow>();
+    for (const item of raw.slice(0, 800)) {
+      const r = (item || {}) as Record<string, unknown>;
+      const date = String(r.date || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const tokens = Math.min(
+        MAX_TOKENS,
+        Math.max(0, Math.floor(Number(r.tokens) || 0))
+      );
+      const costUsd =
+        Math.round(
+          Math.min(MAX_COST, Math.max(0, Number(r.costUsd) || 0)) * 100
+        ) / 100;
+      const waterLiters =
+        Math.round(
+          Math.min(MAX_WATER_L, Math.max(0, Number(r.waterLiters) || 0)) * 1000
+        ) / 1000;
+      if (tokens <= 0 && costUsd <= 0) continue;
+      const prev = byDate.get(date) || {
+        date,
+        tokens: 0,
+        costUsd: 0,
+        waterLiters: 0,
+      };
+      prev.tokens = Math.min(MAX_TOKENS, prev.tokens + tokens);
+      prev.costUsd = Math.round((prev.costUsd + costUsd) * 100) / 100;
+      prev.waterLiters =
+        Math.round((prev.waterLiters + waterLiters) * 1000) / 1000;
+      byDate.set(date, prev);
+    }
+    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   };
 
   try {
@@ -104,7 +174,7 @@ export async function POST(request: Request) {
     Math.floor(body.total_lines ?? sumLang)
   );
 
-  // Integrity: language sum must match (within 1) — blocks naive forged totals
+  // Integrity: language sum must match (within 1) - blocks naive forged totals
   if (Object.keys(languages).length && Math.abs(total_lines - sumLang) > 1) {
     return NextResponse.json(
       { error: "Language totals do not match total_lines" },
@@ -135,6 +205,7 @@ export async function POST(request: Request) {
   const top_language = pickTopLanguage(languages);
 
   const ai_sources = sanitizeSources(body.scan?.ai_sources);
+  const ai_daily = sanitizeDaily(body.ai_daily);
   const sourceTokenSum = ai_sources.reduce((a, s) => a + s.tokens, 0);
   // Breakdown must agree with the headline number, otherwise drop it as unverified
   const verifiedSources =
@@ -216,6 +287,19 @@ export async function POST(request: Request) {
     total_lines,
     languages,
   });
+
+  if (ai_daily.length) {
+    const rows = ai_daily.map((d) => ({
+      profile_id: user.id,
+      day: d.date,
+      tokens: d.tokens,
+      cost_usd: d.costUsd,
+      water_liters: d.waterLiters,
+      updated_at: new Date().toISOString(),
+    }));
+    // Best-effort; older DBs without the migration still accept the sync.
+    await admin.from("ai_daily").upsert(rows, { onConflict: "profile_id,day" });
+  }
 
   const { recomputeStreak } = await import("@/lib/streak");
   await recomputeStreak(user.id);

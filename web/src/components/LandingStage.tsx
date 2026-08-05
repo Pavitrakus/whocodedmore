@@ -1,4 +1,4 @@
-/** Subtle hard-2D atmosphere — grid only, no scattered chips */
+/** Subtle hard-2D atmosphere - grid only, no scattered chips */
 export function LandingStage() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">

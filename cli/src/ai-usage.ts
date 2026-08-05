@@ -2,10 +2,8 @@ import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 import { estimateCostUsd } from "./pricing.js";
-
-const require = createRequire(import.meta.url);
+import { collectCursorUsage } from "./cursor.js";
 
 export type AiSourceBreakdown = {
   source: string;
@@ -18,12 +16,21 @@ export type AiSourceBreakdown = {
   note?: string;
 };
 
+export type AiDaily = {
+  date: string;
+  tokens: number;
+  costUsd: number;
+  waterLiters: number;
+};
+
 export type AiUsageResult = {
   tokens: number;
   costUsd: number;
   waterLiters: number;
   waterMl: number;
   bySource: AiSourceBreakdown[];
+  /** Calendar-day rollups when logs/API expose timestamps (Cursor, Claude, …). */
+  daily: AiDaily[];
   method: string;
   notes: string[];
   /** tools that were present on disk even if they yielded 0 tokens */
@@ -56,6 +63,8 @@ type Bucket = {
   cacheWrite: number;
 };
 
+type DayBook = Map<string, { tokens: number; costUsd: number; waterMl: number }>;
+
 type SourceTally = {
   priced: Bucket;
   unpriced: Bucket;
@@ -63,12 +72,17 @@ type SourceTally = {
   estimatedCost: number;
   files: number;
   byModel: Map<string, { tokens: number; cost: number }>;
+  days: DayBook;
   note?: string;
   basisOverride?: AiSourceBreakdown["basis"];
 };
 
 function newBucket(): Bucket {
   return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+}
+
+function newDayBook(): DayBook {
+  return new Map();
 }
 
 function newTally(): SourceTally {
@@ -79,6 +93,7 @@ function newTally(): SourceTally {
     estimatedCost: 0,
     files: 0,
     byModel: new Map(),
+    days: newDayBook(),
   };
 }
 
@@ -98,6 +113,64 @@ function waterMl(b: Bucket): number {
     (b.input + b.output + b.cacheWrite) * WATER_ML_PER_TOKEN +
     b.cacheRead * WATER_ML_PER_TOKEN * WATER_CACHE_READ_MULT
   );
+}
+
+function localDate(ts: unknown): string | null {
+  if (ts == null) return null;
+  let d: Date;
+  if (typeof ts === "number") {
+    d = new Date(ts > 1e12 ? ts : ts * 1000);
+  } else if (typeof ts === "string") {
+    d = new Date(ts);
+  } else {
+    return null;
+  }
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDay(
+  book: DayBook,
+  date: string | null,
+  entry: Bucket & { cost: number }
+) {
+  if (!date) return;
+  const tokens = tokensOf(entry);
+  const ml = waterMl(entry);
+  if (tokens <= 0 && entry.cost <= 0) return;
+  const prev = book.get(date) || { tokens: 0, costUsd: 0, waterMl: 0 };
+  prev.tokens += tokens;
+  prev.costUsd += entry.cost;
+  prev.waterMl += ml;
+  book.set(date, prev);
+}
+
+function flattenDays(book: DayBook): AiDaily[] {
+  return [...book.entries()]
+    .map(([date, v]) => ({
+      date,
+      tokens: Math.floor(v.tokens),
+      costUsd: Math.round(v.costUsd * 100) / 100,
+      waterLiters: Math.round((v.waterMl / 1000) * 1000) / 1000,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function mergeDayBooks(...books: DayBook[]): DayBook {
+  const out = newDayBook();
+  for (const book of books) {
+    for (const [date, v] of book) {
+      const prev = out.get(date) || { tokens: 0, costUsd: 0, waterMl: 0 };
+      prev.tokens += v.tokens;
+      prev.costUsd += v.costUsd;
+      prev.waterMl += v.waterMl;
+      out.set(date, prev);
+    }
+  }
+  return out;
 }
 
 function home(...parts: string[]) {
@@ -228,17 +301,20 @@ function readUsage(
 
 function commit(
   tally: SourceTally,
-  entry: Bucket & { cost: number; model?: string | null }
+  entry: Bucket & { cost: number; model?: string | null; date?: string | null }
 ) {
   const tokens =
     entry.input + entry.output + entry.cacheRead + entry.cacheWrite;
+  let pricedCost = 0;
   if (entry.cost > 0) {
     addTo(tally.priced, entry);
     tally.loggedCost += entry.cost;
+    pricedCost = entry.cost;
   } else {
     addTo(tally.unpriced, entry);
     const est = estimateCostUsd(entry.model, entry);
     tally.estimatedCost += est;
+    pricedCost = est;
     if (entry.model) {
       const prev = tally.byModel.get(entry.model) || { tokens: 0, cost: 0 };
       prev.tokens += tokens;
@@ -252,6 +328,13 @@ function commit(
     prev.cost += entry.cost;
     tally.byModel.set(entry.model, prev);
   }
+  addDay(tally.days, entry.date ?? null, {
+    input: entry.input,
+    output: entry.output,
+    cacheRead: entry.cacheRead,
+    cacheWrite: entry.cacheWrite,
+    cost: pricedCost,
+  });
 }
 
 function scanClaude(roots: string[], onFile?: OnFile): SourceTally {
@@ -289,10 +372,14 @@ function scanClaude(roots: string[], onFile?: OnFile): SourceTally {
           (typeof row.model === "string" && row.model) ||
           usage.model;
         const logged = num(row.costUSD ?? row.cost_usd);
+        const date = localDate(
+          row.timestamp ?? row.timestampMs ?? row.ts ?? message?.timestamp
+        );
         commit(tally, {
           ...usage,
           cost: usage.cost || logged,
           model,
+          date,
         });
       }
 
@@ -429,108 +516,65 @@ function scanGeneric(roots: string[], onFile?: OnFile): SourceTally {
   return tally;
 }
 
-/** Cursor: Pro/subscription rarely stores exact token counts locally. */
-function scanCursor(roots: string[], onFile?: OnFile): SourceTally {
+/**
+ * Cline / Roo Code: each finished provider call is an api_req_started row in
+ * tasks/<id>/ui_messages.json with tokensIn/Out/cacheWrites/cacheReads/cost
+ * (updated in place when the request finishes).
+ */
+function scanVscodeUiMessages(roots: string[], onFile?: OnFile): SourceTally {
   const tally = newTally();
-  // Prefer SQLite when Node has node:sqlite (v22+)
-  const dbPath =
-    roots.find((r) => r.endsWith("state.vscdb")) ||
-    roots.map((r) => path.join(r, "state.vscdb")).find(exists);
-
-  if (dbPath) {
-    try {
-      // Dynamic require keeps the package runnable on Node 18 without the module
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { DatabaseSync } = require("node:sqlite") as {
-        DatabaseSync: new (
-          path: string,
-          opts?: { readOnly?: boolean }
-        ) => {
-          prepare: (sql: string) => {
-            get: (...a: unknown[]) => Record<string, unknown> | undefined;
-            all: (...a: unknown[]) => Record<string, unknown>[];
-            iterate: (...a: unknown[]) => Iterable<Record<string, unknown>>;
-          };
-          close?: () => void;
-        };
-      };
-      const db = new DatabaseSync(dbPath, { readOnly: true });
-      tally.files += 1;
-
-      let membership = "";
+  for (const root of roots) {
+    const tasksDir = path.join(root, "tasks");
+    if (!exists(tasksDir)) continue;
+    for (const file of walkFiles(tasksDir, ["ui_messages.json"])) {
+      const text = readTextCapped(file);
+      if (text == null) continue;
+      let messages: unknown[];
       try {
-        const m = db
-          .prepare(
-            "SELECT value FROM ItemTable WHERE key = 'cursorAuth/stripeMembershipType'"
-          )
-          .get();
-        membership = m?.value ? String(m.value).replace(/"/g, "") : "";
+        const parsed = JSON.parse(text);
+        messages = Array.isArray(parsed) ? parsed : [];
       } catch {
-        /* */
+        continue;
       }
-
-      let input = 0;
-      let output = 0;
-      let cost = 0;
-      let composers = 0;
-      try {
-        for (const row of db
-          .prepare(
-            "SELECT value FROM cursorDiskKV WHERE key LIKE 'composerData:%'"
-          )
-          .iterate()) {
-          composers += 1;
-          let o: Record<string, unknown>;
+      tally.files += 1;
+      for (const raw of messages) {
+        if (!raw || typeof raw !== "object") continue;
+        const msg = raw as Record<string, unknown>;
+        if (msg.say !== "api_req_started") continue;
+        let payload: Record<string, unknown> | null = null;
+        if (typeof msg.text === "string") {
           try {
-            o = JSON.parse(Buffer.from(row.value as Buffer).toString("utf8"));
+            payload = JSON.parse(msg.text) as Record<string, unknown>;
           } catch {
             continue;
           }
-          const u = (o.usageData || {}) as Record<string, unknown>;
-          input += num(
-            u.inputTokens ?? u.input_tokens ?? u.totalInputTokens ?? 0
-          );
-          output += num(
-            u.outputTokens ?? u.output_tokens ?? u.totalOutputTokens ?? 0
-          );
-          cost += num(u.costUSD ?? u.cost_usd ?? u.totalCost ?? 0);
+        } else if (msg.text && typeof msg.text === "object") {
+          payload = msg.text as Record<string, unknown>;
         }
-      } catch {
-        /* */
-      }
-
-      if (input + output + cost > 0) {
+        if (!payload) continue;
+        const input = num(payload.tokensIn);
+        const output = num(payload.tokensOut);
+        const cacheWrite = num(payload.cacheWrites);
+        const cacheRead = num(payload.cacheReads);
+        if (input + output + cacheWrite + cacheRead === 0) continue;
+        const modelInfo = msg.modelInfo as Record<string, unknown> | undefined;
+        const model =
+          (modelInfo && typeof modelInfo.modelId === "string"
+            ? modelInfo.modelId
+            : null) ||
+          (typeof payload.model === "string" ? payload.model : null);
         commit(tally, {
           input,
           output,
-          cacheRead: 0,
-          cacheWrite: 0,
-          cost,
-          model: "cursor",
+          cacheRead,
+          cacheWrite,
+          cost: num(payload.cost),
+          model,
+          date: localDate(msg.ts),
         });
-        tally.files = Math.max(tally.files, composers);
-      } else {
-        tally.basisOverride = "subscription";
-        tally.note = membership
-          ? `Cursor ${membership} — local DB has no token ledger (subscription billed by Cursor)`
-          : "Cursor installed — local DB has no token ledger";
-        tally.files = Math.max(tally.files, composers || 1);
       }
-
-      onFile?.("state.vscdb", tally);
-      db.close?.();
-      return tally;
-    } catch {
-      tally.note = "Cursor SQLite unreadable (need Node ≥ 22 for built-in sqlite)";
+      onFile?.(path.basename(path.dirname(file)), tally);
     }
-  }
-
-  // Fallback: empty with detection note
-  if (roots.some(exists)) {
-    tally.basisOverride = "subscription";
-    tally.note =
-      "Cursor detected — token counts not exposed in local files for this account";
-    tally.files = 1;
   }
   return tally;
 }
@@ -565,14 +609,15 @@ function vscodeExtensionRoots(ids: string[]): string[] {
   }
   return out;
 }
-
 /**
  * Reads local AI coding-agent session logs only. Prompts and code never leave
- * the machine — just token counts, logged/estimated cost, and derived water.
+ * the machine - just token counts, logged/estimated cost, and derived water.
+ * Cursor is read via the local desktop session token + Cursor dashboard API
+ * (same unofficial endpoint the Cursor UI uses).
  */
-export function scanAiUsage(
+export async function scanAiUsage(
   onProgress?: (p: AiScanProgress) => void
-): AiUsageResult {
+): Promise<AiUsageResult> {
   const sources: {
     name: string;
     roots: string[];
@@ -606,15 +651,6 @@ export function scanAiUsage(
         home(".gemini", "antigravity", "conversations"),
       ]),
       scan: scanGeneric,
-    },
-    {
-      name: "Cursor",
-      roots: existing([
-        appData("Cursor", "User", "globalStorage", "state.vscdb"),
-        appData("Cursor", "User", "globalStorage"),
-        home(".cursor"),
-      ]),
-      scan: scanCursor,
     },
     {
       name: "Copilot",
@@ -654,11 +690,8 @@ export function scanAiUsage(
     },
     {
       name: "Cline",
-      roots: vscodeExtensionRoots([
-        "saoudrizwan.claude-dev",
-        "rooveterinaryinc.roo-cline",
-      ]),
-      scan: scanGeneric,
+      roots: vscodeExtensionRoots(["saoudrizwan.claude-dev"]),
+      scan: scanVscodeUiMessages,
     },
     {
       name: "Roo Code",
@@ -666,7 +699,7 @@ export function scanAiUsage(
         "rooveterinaryinc.roo-cline",
         "roocode.roo-code",
       ]),
-      scan: scanGeneric,
+      scan: scanVscodeUiMessages,
     },
     {
       name: "Continue",
@@ -693,7 +726,10 @@ export function scanAiUsage(
     },
     {
       name: "Pi Agent",
-      roots: existing([home(".pi", "agent", "sessions"), home(".omp", "agent", "sessions")]),
+      roots: existing([
+        home(".pi", "agent", "sessions"),
+        home(".omp", "agent", "sessions"),
+      ]),
       scan: scanGeneric,
     },
     {
@@ -722,10 +758,7 @@ export function scanAiUsage(
     },
     {
       name: "Warp",
-      roots: existing([
-        appData("Warp", "Warp", "data"),
-        home(".warp"),
-      ]),
+      roots: existing([appData("Warp", "Warp", "data"), home(".warp")]),
       scan: scanGeneric,
     },
     {
@@ -749,6 +782,7 @@ export function scanAiUsage(
   const detected = active.map((s) => s.name);
   const bySource: AiSourceBreakdown[] = [];
   const notes: string[] = [];
+  const dayBooks: DayBook[] = [];
 
   let tokens = 0;
   let costUsd = 0;
@@ -758,7 +792,7 @@ export function scanAiUsage(
     const src = active[i];
     onProgress?.({
       source: src.name,
-      ratio: i / Math.max(active.length, 1),
+      ratio: i / Math.max(active.length + 1, 1),
       tokens,
       costUsd,
       waterLiters: ml / 1000,
@@ -772,7 +806,7 @@ export function scanAiUsage(
         onProgress?.({
           source: src.name,
           file,
-          ratio: (i + 0.85) / Math.max(active.length, 1),
+          ratio: (i + 0.85) / Math.max(active.length + 1, 1),
           tokens: tokens + tokensOf(live.priced) + tokensOf(live.unpriced),
           costUsd: costUsd + liveCost,
           waterLiters: (ml + liveMl) / 1000,
@@ -786,6 +820,7 @@ export function scanAiUsage(
     const srcTokens = tokensOf(tally.priced) + tokensOf(tally.unpriced);
     const srcCost = tally.loggedCost + tally.estimatedCost;
     const srcMl = waterMl(tally.priced) + waterMl(tally.unpriced);
+    dayBooks.push(tally.days);
 
     if (srcTokens <= 0 && srcCost <= 0) {
       if (tally.note || tally.basisOverride === "subscription") {
@@ -819,7 +854,7 @@ export function scanAiUsage(
         costUsd: Math.round(v.cost * 100) / 100,
       }))
       .sort((a, b) => b.tokens - a.tokens)
-      .slice(0, 8);
+      .slice(0, 12);
 
     bySource.push({
       source: src.name,
@@ -838,6 +873,56 @@ export function scanAiUsage(
   }
 
   onProgress?.({
+    source: "Cursor",
+    ratio: active.length / Math.max(active.length + 1, 1),
+    tokens,
+    costUsd,
+    waterLiters: ml / 1000,
+  });
+  const cursor = await collectCursorUsage();
+  if (cursor.found || cursor.tokens > 0 || cursor.note) {
+    detected.push("Cursor");
+  }
+  if (cursor.tokens > 0 || cursor.costUsd > 0) {
+    const cursorMl =
+      (cursor.input + cursor.output + cursor.cacheWrite) * WATER_ML_PER_TOKEN +
+      cursor.cacheRead * WATER_ML_PER_TOKEN * WATER_CACHE_READ_MULT;
+    bySource.push({
+      source: "Cursor",
+      tokens: cursor.tokens,
+      costUsd: cursor.costUsd,
+      waterLiters: Math.round((cursorMl / 1000) * 1000) / 1000,
+      sessions: cursor.sessions,
+      basis: "logged-cost",
+      models: cursor.byModel.length ? cursor.byModel : undefined,
+      note: cursor.note,
+    });
+    tokens += cursor.tokens;
+    costUsd += cursor.costUsd;
+    ml += cursorMl;
+    const cursorDays = newDayBook();
+    for (const d of cursor.byDay) {
+      cursorDays.set(d.date, {
+        tokens: d.tokens,
+        costUsd: d.costUsd,
+        waterMl: d.tokens * WATER_ML_PER_TOKEN,
+      });
+    }
+    dayBooks.push(cursorDays);
+  } else if (cursor.found || cursor.note) {
+    bySource.push({
+      source: "Cursor",
+      tokens: 0,
+      costUsd: 0,
+      waterLiters: 0,
+      sessions: cursor.sessions,
+      basis: "none",
+      note: cursor.note,
+    });
+    if (cursor.note) notes.push(cursor.note);
+  }
+
+  onProgress?.({
     source: "done",
     ratio: 1,
     tokens,
@@ -846,18 +931,20 @@ export function scanAiUsage(
   });
 
   if (tokens > MAX_TOKENS_TOTAL) {
-    notes.push("Token total above plausibility cap — clamped.");
+    notes.push("Token total above plausibility cap - clamped.");
     const scale = MAX_TOKENS_TOTAL / tokens;
     tokens = MAX_TOKENS_TOTAL;
     costUsd *= scale;
     ml *= scale;
   }
 
-  if (!active.length) {
+  if (!active.length && !cursor.found) {
     notes.push(
       "No AI coding tool logs found under the usual home paths. Install Claude/Codex/Cursor/etc and chat once, then re-run."
     );
   }
+
+  const daily = flattenDays(mergeDayBooks(...dayBooks));
 
   const fingerprint = createHash("sha256")
     .update(
@@ -865,6 +952,7 @@ export function scanAiUsage(
         tokens,
         cost: Math.round(costUsd * 100) / 100,
         sources: bySource.map((s) => `${s.source}:${s.sessions}`),
+        days: daily.length,
       })
     )
     .digest("hex")
@@ -876,8 +964,9 @@ export function scanAiUsage(
     waterMl: Math.round(ml * 100) / 100,
     waterLiters: Math.round((ml / 1000) * 1000) / 1000,
     bySource: bySource.sort((a, b) => b.tokens - a.tokens),
-    method: `local-logs;model-price;codex-max;cursor-sqlite;${WATER_ML_PER_TOKEN}ml/tok;fp=${fingerprint}`,
+    daily,
+    method: `local-logs;model-price;codex-max;cursor-dashboard;cline-ui;${WATER_ML_PER_TOKEN}ml/tok;fp=${fingerprint}`,
     notes,
-    detected,
+    detected: [...new Set(detected)],
   };
 }

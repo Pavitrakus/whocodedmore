@@ -21,26 +21,94 @@ const LANGS = [
   "C++",
 ];
 
+const PERIODS = [
+  { id: "today", label: "Today" },
+  { id: "7d", label: "7 days" },
+  { id: "30d", label: "30 days" },
+  { id: "all", label: "All time" },
+] as const;
+
+const SORTS = [
+  { id: "lines", label: "Lines" },
+  { id: "tokens", label: "Tokens" },
+  { id: "cost", label: "$" },
+  { id: "water", label: "Water" },
+] as const;
+
 export function LeaderboardTable({
   entries,
   activeLang,
+  period = "all",
+  sort = "lines",
 }: {
   entries: LeaderboardEntry[];
   activeLang?: string;
+  period?: string;
+  sort?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const current = activeLang || searchParams.get("lang") || "";
+  const currentPeriod = period || searchParams.get("period") || "all";
+  const currentSort = sort || searchParams.get("sort") || "lines";
 
-  function setLang(lang: string) {
+  function push(next: { lang?: string; period?: string; sort?: string }) {
     const params = new URLSearchParams();
+    const lang = next.lang !== undefined ? next.lang : current;
+    const p = next.period !== undefined ? next.period : currentPeriod;
+    const s = next.sort !== undefined ? next.sort : currentSort;
     if (lang && lang !== "All") params.set("lang", lang);
+    if (p && p !== "all") params.set("period", p);
+    if (s && s !== "lines") params.set("sort", s);
     const q = params.toString();
     router.push(q ? `/app?${q}` : "/app");
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {PERIODS.map((p) => {
+          const active = currentPeriod === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => push({ period: p.id })}
+              className={
+                active
+                  ? "border border-white bg-white px-3 py-1.5 text-xs text-black"
+                  : "border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--muted)] transition hover:border-[#444] hover:text-white"
+              }
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-[11px] uppercase tracking-wider text-[var(--muted)]">
+          Rank by
+        </span>
+        {SORTS.map((s) => {
+          const active = currentSort === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => push({ sort: s.id })}
+              className={
+                active
+                  ? "border border-[var(--tokens)] bg-[var(--tokens-dim)] px-3 py-1.5 text-xs text-[var(--tokens)]"
+                  : "border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--muted)] transition hover:border-[#444] hover:text-white"
+              }
+            >
+              {s.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {LANGS.map((lang) => {
           const active =
@@ -50,7 +118,7 @@ export function LeaderboardTable({
             <button
               key={lang}
               type="button"
-              onClick={() => setLang(lang === "All" ? "" : lang)}
+              onClick={() => push({ lang: lang === "All" ? "" : lang })}
               className={
                 active
                   ? "border border-white bg-white px-3 py-1.5 text-xs text-black"
@@ -62,6 +130,14 @@ export function LeaderboardTable({
           );
         })}
       </div>
+
+      {currentPeriod !== "all" && currentSort !== "lines" && entries.length === 0 ? (
+        <p className="mb-4 text-sm text-[var(--muted)]">
+          No dated token rows for this window yet. Re-run{" "}
+          <code className="text-[var(--tokens)]">npx whocodedmore@latest</code>{" "}
+          after the Cursor/Claude upgrade so daily usage syncs.
+        </p>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-auto border border-[var(--line)] bg-[#050505]">
         <table className="w-full min-w-[640px] text-left text-sm md:min-w-0">
@@ -86,75 +162,52 @@ export function LeaderboardTable({
             </tr>
           </thead>
           <tbody>
-            {entries.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="px-4 py-16 text-center text-[var(--muted)]"
+            {entries.map((e) => {
+              const tokens = Number(e.ai_tokens) || 0;
+              const cost = Number(e.ai_estimated_cost) || 0;
+              const water =
+                Number(e.water_liters) > 0
+                  ? Number(e.water_liters)
+                  : litersFromTokens(tokens);
+              return (
+                <tr
+                  key={e.id}
+                  className="border-b border-[var(--line)] transition hover:bg-white/[0.03]"
                 >
-                  No developers yet. Be the first — run{" "}
-                  <span className="font-mono text-white">
-                    npx whocodedmore@latest
-                  </span>
-                </td>
-              </tr>
-            ) : (
-              entries.map((e) => {
-                const tokens = Number(e.ai_tokens) || 0;
-                const spend = Number(e.ai_estimated_cost) || 0;
-                const water =
-                  Number(e.water_liters) > 0
-                    ? Number(e.water_liters)
-                    : litersFromTokens(tokens);
-                return (
-                  <tr
-                    key={e.id}
-                    className="border-b border-white/5 transition hover:bg-white/[0.03]"
-                  >
-                    <td className="px-3 py-3 font-mono text-[var(--mint)] md:px-4">
-                      {e.rank}
-                    </td>
-                    <td className="px-3 py-3 md:px-4">
-                      <Link
-                        href={`/u/${e.handle}`}
-                        className="flex min-w-0 items-center gap-2.5 hover:text-[var(--mint)] md:gap-3"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={
-                            e.avatar_url ||
-                            `https://avatars.githubusercontent.com/${e.handle}`
-                          }
-                          alt=""
-                          className="h-7 w-7 shrink-0 border border-[var(--line)] bg-[#111] object-cover"
-                        />
-                        <span className="truncate font-medium">
-                          @{e.handle}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3 font-mono tabular-nums md:px-4">
-                      {formatLines(e.total_lines)}
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[var(--fire)] sm:table-cell">
-                      {tokens > 0 ? formatCompact(tokens) : "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[var(--fire)] md:table-cell">
-                      {spend > 0 ? `$${spend.toFixed(0)}` : "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[var(--water)] md:table-cell">
-                      {water > 0 ? formatLiters(water) : "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 text-[var(--muted)] lg:table-cell">
-                      {e.top_language || "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 text-[var(--muted)] xl:table-cell">
-                      {relativeTime(e.last_synced_at)}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+                  <td className="px-3 py-3 font-mono text-[var(--muted)] md:px-4">
+                    {e.rank}
+                  </td>
+                  <td className="px-3 py-3 md:px-4">
+                    <Link
+                      href={`/u/${e.handle}`}
+                      className="font-medium text-white hover:text-[var(--mint)]"
+                    >
+                      @{e.handle}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-3 font-mono text-[var(--mint)] md:px-4">
+                    {formatLines(e.total_lines)}
+                  </td>
+                  <td className="hidden px-4 py-3 font-mono text-[var(--tokens)] sm:table-cell">
+                    {tokens > 0 ? formatCompact(tokens) : "-"}
+                  </td>
+                  <td className="hidden px-4 py-3 font-mono text-[var(--tokens)] md:table-cell">
+                    {cost > 0 ? `$${cost.toFixed(2)}` : "-"}
+                  </td>
+                  <td className="hidden px-4 py-3 font-mono text-[var(--water)] md:table-cell">
+                    {water > 0 ? formatLiters(water) : "-"}
+                  </td>
+                  <td className="hidden px-4 py-3 text-[var(--muted)] lg:table-cell">
+                    {e.top_language || "-"}
+                  </td>
+                  <td className="hidden px-4 py-3 text-[var(--muted)] xl:table-cell">
+                    {e.last_synced_at
+                      ? relativeTime(e.last_synced_at)
+                      : "-"}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

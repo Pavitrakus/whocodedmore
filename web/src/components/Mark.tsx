@@ -1,4 +1,4 @@
-/** Chill fun mark — soft brackets + mint wink, not a trading glyph */
+/** Chill fun mark - soft brackets + mint wink, not a trading glyph */
 export function Mark({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <svg

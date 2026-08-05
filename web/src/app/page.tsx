@@ -42,68 +42,66 @@ export default async function LandingPage() {
   const water = totalWater > 0 ? totalWater : litersFromTokens(totalTokens);
 
   return (
-    <main className="relative flex min-h-[calc(100vh-3.5rem)] flex-1 flex-col overflow-hidden">
+    <main className="relative flex min-h-[calc(100dvh-3rem)] w-full min-w-0 flex-1 flex-col overflow-x-hidden sm:min-h-[calc(100dvh-3.5rem)]">
       <LandingStage />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 py-10 sm:gap-10 sm:px-5 sm:py-12 md:grid-cols-2 md:gap-14 md:px-8 md:py-16">
-        {/* Left — classic brand composition */}
-        <div className="rise">
-          <div className="mb-6 flex items-center gap-2.5">
-            <Mark className="h-7 w-7" />
+      <div className="relative z-10 mx-auto grid w-full min-w-0 max-w-6xl flex-1 items-center gap-8 px-4 py-8 sm:gap-10 sm:px-5 sm:py-12 md:grid-cols-2 md:gap-14 md:px-8 md:py-16">
+        <div className="rise min-w-0">
+          <div className="mb-5 flex items-center gap-2.5 sm:mb-6">
+            <Mark className="h-7 w-7 shrink-0" />
             <span className="text-[15px] font-medium tracking-tight text-white">
               whocodedmore
             </span>
           </div>
 
-          <h1 className="max-w-lg text-[clamp(2.4rem,5vw,3.6rem)] font-medium leading-[1.05] tracking-tight text-white">
+          <h1 className="max-w-lg text-[clamp(2.1rem,8vw,3.6rem)] font-medium leading-[1.08] tracking-tight text-white">
             Who coded{" "}
             <span className="text-[var(--mint)]">more?</span>
           </h1>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--muted)]">
+          <p className="mt-4 max-w-md text-pretty text-[15px] leading-relaxed text-[var(--muted)]">
             Run one command. Count every line you&apos;ve written. Climb with
-            friends — no fake flex, just numbers.
+            friends. No fake flex, just numbers.
           </p>
 
-          <div className="mt-8 max-w-md">
+          <div className="mt-7 max-w-md sm:mt-8">
             <p className="mb-2 text-[12px] text-[var(--muted)]">Run one command</p>
             <CopyCommand />
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/login" className="btn-white">
+          <div className="mt-7 flex w-full max-w-md flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap">
+            <Link href="/login" className="btn-white w-full sm:w-auto">
               Get started →
             </Link>
-            <Link href="/login" className="btn-outline">
+            <Link href="/login" className="btn-outline w-full sm:w-auto">
               Sign in
             </Link>
             <GitHubStarButton />
           </div>
 
-          <div className="mt-8">
+          <div className="mt-8 w-full min-w-0 max-w-md">
             <ToolMarquee />
           </div>
 
-          <p className="mt-6 max-w-sm text-[12px] text-[var(--muted)]">
+          <p className="mt-6 max-w-sm text-[12px] leading-relaxed text-[var(--muted)]">
             Only totals leave your machine. Never your code, paths, or file
             names.
           </p>
         </div>
 
-        {/* Right — live board panel (classic) */}
-        <div className="rise-delay panel relative p-5 md:p-7">
-          <div className="mb-5 flex items-center justify-between">
+        <div className="rise-delay panel relative min-w-0 overflow-hidden p-4 sm:p-5 md:p-7">
+          <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
             <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
               worldwide
             </span>
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--mint)]">
-              <span className="live-tick h-1.5 w-1.5 bg-[var(--mint)]" />
+              <span className="live-tick h-1.5 w-1.5 shrink-0 bg-[var(--mint)]" />
               live
             </span>
           </div>
 
           <LiveLines target={totalLines} />
 
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-[var(--line)] pt-6">
+          <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-4 border-t border-[var(--line)] pt-5 sm:mt-8 sm:gap-x-4 sm:gap-y-5 sm:pt-6">
             <HeroStat
               label="Developers"
               value={formatLines(totalDevs)}
@@ -111,22 +109,22 @@ export default async function LandingPage() {
             />
             <HeroStat
               label="AI tokens"
-              value={totalTokens > 0 ? formatCompact(totalTokens) : "—"}
-              tone="fire"
+              value={totalTokens > 0 ? formatCompact(totalTokens) : "-"}
+              tone="tokens"
             />
             <HeroStat
-              label="Money burned"
-              value={totalSpend > 0 ? `$${formatCompact(totalSpend)}` : "—"}
-              tone="fire"
+              label="Spend"
+              value={totalSpend > 0 ? `$${formatCompact(totalSpend)}` : "-"}
+              tone="tokens"
             />
             <HeroStat
-              label="Water used"
+              label="Water"
               value={formatLiters(water)}
               tone="water"
             />
           </div>
 
-          <div className="mt-6 border border-[var(--line)] bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-[var(--muted)]">
+          <div className="mt-5 overflow-x-auto border border-[var(--line)] bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-[var(--muted)] sm:mt-6">
             <span className="text-[var(--mint)]">$</span> npx whocodedmore@latest
             <br />
             <span className="text-white/70">→ count · sync · climb</span>
@@ -144,27 +142,29 @@ function HeroStat({
 }: {
   label: string;
   value: string;
-  tone: "code" | "fire" | "water";
+  tone: "code" | "tokens" | "water";
 }) {
   const color =
     tone === "water"
       ? "text-[var(--water)]"
-      : tone === "fire"
-        ? "text-[var(--fire)]"
+      : tone === "tokens"
+        ? "text-[var(--tokens)]"
         : "text-[var(--mint)]";
   const dot =
     tone === "water"
       ? "bg-[var(--water)]"
-      : tone === "fire"
-        ? "bg-[var(--fire)]"
+      : tone === "tokens"
+        ? "bg-[var(--tokens)]"
         : "bg-[var(--mint)]";
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 overflow-hidden">
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
-        <span className={`h-1 w-1 ${dot}`} />
+        <span className={`h-1 w-1 shrink-0 ${dot}`} />
         {label}
       </div>
-      <div className={`mt-1 truncate font-mono text-xl ${color}`}>{value}</div>
+      <div className={`mt-1 truncate font-mono text-lg sm:text-xl ${color}`}>
+        {value}
+      </div>
     </div>
   );
 }

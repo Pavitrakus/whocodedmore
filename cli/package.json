@@ -1,7 +1,7 @@
 {
   "name": "whocodedmore",
-  "version": "0.4.2",
-  "description": "Authentic git LOC + AI tokens/cost/water from every major coding CLI. One command, three bars.",
+  "version": "0.5.0",
+  "description": "Authentic git LOC + AI tokens/cost/water from every major coding CLI — including real Cursor dashboard usage. One command, three bars.",
   "type": "module",
   "bin": {
     "whocodedmore": "./dist/index.js"

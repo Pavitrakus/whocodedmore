@@ -20,7 +20,7 @@ export default function DocsPage() {
         Documentation
       </h1>
       <p className="mt-4 text-[var(--muted)]">
-        One command measures three things — and none of your code leaves the
+        One command measures three things. None of your code leaves the
         machine.
       </p>
 
@@ -44,23 +44,24 @@ export default function DocsPage() {
             <p className="mt-1 text-[var(--muted)]">
               Derived from tokens at 0.01&nbsp;ml per token, with cache reads
               counted at 0.1×. It is an estimate of datacentre cooling water, not
-              a meter reading — the rate is stated so you can check the maths.
+              a meter reading. The rate is stated so you can check the maths.
             </p>
           </li>
-          <li className="border-l-2 border-[var(--fire)] pl-4">
-            <span className="text-[var(--fire)]">tokens + money</span>
+          <li className="border-l-2 border-[var(--tokens)] pl-4">
+            <span className="text-[var(--tokens)]">tokens + money</span>
             <p className="mt-1 text-[var(--muted)]">
-              Read out of local agent session logs: Claude Code, Codex, Gemini
-              CLI, OpenCode, OpenClaw, Pi. When an agent records its own cost we
-              use that figure; otherwise we price the tokens at published list
-              rates and label the row{" "}
-              <span className="font-mono text-white/70">list-price</span>.
+              Read from local agent logs and, for Cursor, the same dashboard usage
+              API the Cursor app uses (via your on-device session token, never
+              uploaded). Claude Code, Codex, Gemini, Copilot, OpenCode, OpenClaw,
+              Cline, Roo, and more. When an agent records its own cost we use that;
+              otherwise we price at published list rates (
+              <span className="font-mono text-white/70">list-price</span>).
             </p>
           </li>
           <li className="border-l-2 border-[var(--mint)] pl-4">
             <span className="text-[var(--mint)]">lines</span>
             <p className="mt-1 text-[var(--muted)]">
-              Code lines only — comments and blank lines are dropped.
+              Code lines only. Comments and blank lines are dropped.
             </p>
           </li>
         </ul>
@@ -72,9 +73,8 @@ export default function DocsPage() {
         </h2>
         <ul className="mt-4 space-y-2 text-sm leading-relaxed text-[var(--muted)]">
           <li>
-            · A folder is only counted when it carries a real project marker
-            (.git, package.json, go.mod, Cargo.toml and friends), so pointing the
-            CLI at your whole disk does nothing.
+            · A folder is only counted when it contains a <code className="text-white/70">.git</code>{" "}
+            directory, so pointing the CLI at your whole disk does nothing.
           </li>
           <li>
             · Dependencies, build output, lockfiles, minified and generated files
@@ -99,20 +99,28 @@ export default function DocsPage() {
         </h2>
         <ul className="mt-4 space-y-3 font-mono text-sm text-[var(--muted)]">
           <li>
-            <span className="text-white">npx whocodedmore@latest</span> — scan and
-            sync
+            <span className="text-white">npx whocodedmore@latest</span>
+            <span className="block text-[var(--muted)] sm:ml-2 sm:inline">
+              scan and sync
+            </span>
           </li>
           <li>
-            <span className="text-white">whocodedmore --dry-run</span> — scan,
-            upload nothing
+            <span className="text-white">whocodedmore --dry-run</span>
+            <span className="block text-[var(--muted)] sm:ml-2 sm:inline">
+              scan, upload nothing
+            </span>
           </li>
           <li>
-            <span className="text-white">whocodedmore --dir ~/code</span> — choose
-            paths
+            <span className="text-white">whocodedmore --dir ~/code</span>
+            <span className="block text-[var(--muted)] sm:ml-2 sm:inline">
+              choose paths
+            </span>
           </li>
           <li>
-            <span className="text-white">whocodedmore --skip-ai</span> — lines
-            only
+            <span className="text-white">whocodedmore --skip-ai</span>
+            <span className="block text-[var(--muted)] sm:ml-2 sm:inline">
+              lines only
+            </span>
           </li>
           <li>
             <span className="text-white">whocodedmore login / logout / whoami</span>

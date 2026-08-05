@@ -86,7 +86,7 @@ export default async function CliAuthPage() {
         Paste this code in your terminal
       </h1>
       <p className="mt-3 text-sm text-[var(--muted)]">
-        Expires in 10 minutes. Don&apos;t refresh after copying — grab a fresh
+        Expires in 10 minutes. Don&apos;t refresh after copying. Grab a fresh
         code if it fails.
       </p>
       <div className="mt-8">

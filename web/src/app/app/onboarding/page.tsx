@@ -24,7 +24,7 @@ export default async function OnboardingPage() {
         You&apos;re in, @{profile.handle}
       </h1>
       <p className="mt-3 text-[14px] leading-relaxed text-[var(--muted)]">
-        Three beats and you&apos;re on the board. This stays chill — we never
+        Three beats and you&apos;re on the board. This stays chill. We never
         take your code.
       </p>
       <OnboardingForm handle={profile.handle} bio={profile.bio || ""} />

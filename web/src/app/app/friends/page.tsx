@@ -162,7 +162,7 @@ export default async function FriendsPage({
             <ul className="mt-4 space-y-2">
               {(followingProfiles || []).length === 0 ? (
                 <li className="text-[13px] text-[var(--muted)]">
-                  Nobody yet — pick someone below.
+                  Nobody yet. Pick someone below.
                 </li>
               ) : (
                 followingProfiles!.map((p) => (
@@ -294,7 +294,7 @@ export default async function FriendsPage({
           <section className="flex min-h-[50vh] min-w-0 flex-col p-4 md:p-6 lg:min-h-0">
             {!peer ? (
               <div className="flex flex-1 items-center justify-center text-[13px] text-[var(--muted)]">
-                Pick a conversation — or open People to start one.
+                Pick a conversation, or open People to start one.
               </div>
             ) : (
               <>

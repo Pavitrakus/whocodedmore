@@ -35,7 +35,7 @@ export function SignInPanel() {
         </form>
       </div>
       <p className="mt-5 text-center text-[11px] leading-relaxed text-[var(--muted)]">
-        Only line totals leave your machine — never your code.
+        Only line totals leave your machine. Never your code.
       </p>
     </div>
   );

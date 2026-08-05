@@ -23,9 +23,9 @@ export function CopyCommand({
     <button
       type="button"
       onClick={onCopy}
-      className="flex w-full items-center justify-between gap-4 border border-[#2a2a2a] bg-[#111] px-4 py-3 text-left font-mono text-[13px] text-white transition hover:border-[#444]"
+      className="flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden border border-[#2a2a2a] bg-[#111] px-3 py-3 text-left font-mono text-[12px] text-white transition hover:border-[#444] sm:gap-4 sm:px-4 sm:text-[13px]"
     >
-      <span>
+      <span className="min-w-0 truncate">
         <span className="text-[var(--muted)]">$ </span>
         {command}
       </span>

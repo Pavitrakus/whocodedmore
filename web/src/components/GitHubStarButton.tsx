@@ -5,9 +5,12 @@ import { GITHUB_URL } from "@/lib/site";
 export function GitHubStarButton({
   compact,
   className = "",
+  labelClassName = "",
 }: {
   compact?: boolean;
   className?: string;
+  /** Extra classes for the text label (e.g. hide on mobile) */
+  labelClassName?: string;
 }) {
   return (
     <a
@@ -18,14 +21,21 @@ export function GitHubStarButton({
         className ||
         (compact
           ? "inline-flex h-8 items-center gap-1.5 border border-[var(--line)] bg-[#0a0a0a] px-2.5 text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white"
-          : "btn-outline inline-flex gap-2")
+          : "btn-outline inline-flex w-full gap-2 sm:w-auto")
       }
+      aria-label="Star on GitHub"
     >
       <GitHubMark className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-      {compact ? "Star" : "Star on GitHub"}
-      {!compact ? (
-        <span className="text-[var(--muted)]">· open source</span>
-      ) : null}
+      {compact ? (
+        <span className={labelClassName || undefined}>Star</span>
+      ) : (
+        <>
+          <span>Star on GitHub</span>
+          <span className={`text-[var(--muted)] ${labelClassName}`}>
+            · open source
+          </span>
+        </>
+      )}
     </a>
   );
 }

@@ -4,6 +4,7 @@ import { LanguageBars } from "@/components/LanguageBars";
 import { ShareActions } from "@/components/ShareActions";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { UsageBreakdown, type AiSource } from "@/components/UsageBreakdown";
+import { UsageSparkline } from "@/components/UsageSparkline";
 import { getProfileByHandle } from "@/lib/leaderboard";
 import { formatCompact, formatLines, relativeTime } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
@@ -33,7 +34,7 @@ export default async function ProfilePage({
   const data = await getProfileByHandle(handle);
   if (!data) notFound();
 
-  const { profile, rank, totalDevs, above, below, topShare } = data;
+  const { profile, rank, totalDevs, above, below, topShare, daily } = data;
 
   const tokens = Number(profile.ai_tokens) || 0;
   const spend = Number(profile.ai_estimated_cost) || 0;
@@ -95,23 +96,27 @@ export default async function ProfilePage({
             tone="code"
           />
           <Metric
-            label="Tokens burned"
-            value={tokens > 0 ? formatCompact(tokens) : "—"}
+            label="Tokens"
+            value={tokens > 0 ? formatCompact(tokens) : "-"}
             hint="local agent logs"
-            tone="fire"
+            tone="tokens"
           />
           <Metric
-            label="Money burned"
-            value={spend > 0 ? `$${formatCompact(spend)}` : "—"}
+            label="Spend"
+            value={spend > 0 ? `$${formatCompact(spend)}` : "-"}
             hint="logged or list price"
-            tone="fire"
+            tone="tokens"
           />
           <Metric
-            label="Water used"
+            label="Water"
             value={formatLiters(water)}
             hint="0.01 ml / token"
             tone="water"
           />
+        </div>
+
+        <div className="mt-8 border border-[var(--line)] bg-[#050505] p-5">
+          <UsageSparkline daily={daily || []} />
         </div>
 
         <div className="mt-8 border border-[var(--line)] bg-[#050505] p-5">
@@ -170,19 +175,19 @@ function Metric({
   label: string;
   value: string;
   hint: string;
-  tone: "code" | "fire" | "water";
+  tone: "code" | "tokens" | "water";
 }) {
   const color =
     tone === "water"
       ? "text-[var(--water)]"
-      : tone === "fire"
-        ? "text-[var(--fire)]"
+      : tone === "tokens"
+        ? "text-[var(--tokens)]"
         : "text-[var(--mint)]";
   const dot =
     tone === "water"
       ? "bg-[var(--water)]"
-      : tone === "fire"
-        ? "bg-[var(--fire)]"
+      : tone === "tokens"
+        ? "bg-[var(--tokens)]"
         : "bg-[var(--mint)]";
   return (
     <div className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] p-4">

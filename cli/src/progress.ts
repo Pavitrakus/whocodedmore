@@ -1,21 +1,23 @@
 import chalk from "chalk";
 
-/** Bowl of three: water · fire (tokens/$) · code */
+/** Bowl of three: water · tokens · code */
 export const COL = {
   water: "#4DA3FF",
+  /** amber for tokens + $ (legacy key `fire` kept for callers) */
+  tokens: "#FF9F1C",
   fire: "#FF9F1C",
   code: "#3DFFB5",
   muted: "#6B6B6B",
 };
 
 const water = chalk.hex(COL.water);
-const fire = chalk.hex(COL.fire);
+const tokens = chalk.hex(COL.tokens);
 const code = chalk.hex(COL.code);
 const muted = chalk.hex(COL.muted);
 
 export type BowlState = {
   water: { ratio: number; value: string; note?: string };
-  fire: { ratio: number; value: string; note?: string };
+  tokens: { ratio: number; value: string; note?: string };
   code: { ratio: number; value: string; note?: string };
 };
 
@@ -49,9 +51,9 @@ function truncate(s: string, max: number) {
  */
 export class Bowl {
   private state: BowlState = {
-    water: { ratio: 0, value: "—" },
-    fire: { ratio: 0, value: "—" },
-    code: { ratio: 0, value: "—" },
+    water: { ratio: 0, value: "-" },
+    tokens: { ratio: 0, value: "-" },
+    code: { ratio: 0, value: "-" },
   };
   private painted = false;
   private lastFrame = 0;
@@ -67,9 +69,9 @@ export class Bowl {
 
   private lines(): string[] {
     const rows: [string, typeof water, BowlState["water"]][] = [
-      ["water", water, this.state.water],
-      ["fire ", fire, this.state.fire],
-      ["code ", code, this.state.code],
+      ["water ", water, this.state.water],
+      ["tokens", tokens, this.state.tokens],
+      ["code  ", code, this.state.code],
     ];
     return rows.map(([label, color, row]) => {
       const done = clamp(row.ratio) >= 1;
@@ -106,12 +108,13 @@ export function renderBar(
   current: number,
   total: number,
   extra = "",
-  tint: "water" | "fire" | "code" = "code"
+  tint: "water" | "tokens" | "code" = "code"
 ) {
   const t = Math.max(total, 1);
   const ratio = clamp(current / t);
   const filled = Math.round(ratio * WIDTH);
-  const color = tint === "water" ? water : tint === "fire" ? fire : code;
+  const color =
+    tint === "water" ? water : tint === "tokens" ? tokens : code;
   const bar =
     color("█".repeat(filled)) + muted("░".repeat(Math.max(0, WIDTH - filled)));
   const pct = String(Math.round(ratio * 100)).padStart(3, " ");
@@ -130,7 +133,7 @@ export function printBowlLegend() {
     muted("  bowl  ") +
       water("■ water") +
       muted(" · ") +
-      fire("■ tokens + $") +
+      tokens("■ tokens + $") +
       muted(" · ") +
       code("■ lines") +
       muted("   all measured locally")

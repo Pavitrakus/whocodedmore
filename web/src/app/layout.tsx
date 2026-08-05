@@ -19,7 +19,7 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: {
     default: "whocodedmore",
-    template: "%s — whocodedmore",
+    template: "%s · whocodedmore",
   },
   description:
     "Run one command. Count your lines of code. Climb the board. Only numbers leave your machine.",

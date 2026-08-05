@@ -21,7 +21,7 @@ export function OnboardingForm({
           <div className="font-mono text-[11px] text-[var(--mint)]">02</div>
           <div className="mt-1 text-white">Keep a streak</div>
           <p className="mt-1 text-[13px] text-[var(--muted)]">
-            Sync on consecutive days — your streak shows on the board.
+            Sync on consecutive days. Your streak shows on the board.
           </p>
         </li>
         <li className="border border-[var(--line)] p-4">

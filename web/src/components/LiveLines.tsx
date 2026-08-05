@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatLines } from "@/lib/types";
 
-/** One smooth count-up — no perpetual re-render lag */
+/** One smooth count-up. No perpetual re-render lag. */
 export function LiveLines({
   target,
   size = "hero",
@@ -35,18 +35,18 @@ export function LiveLines({
   const display = target > 0 ? value : 0;
 
   return (
-    <div>
+    <div className="min-w-0 overflow-hidden">
       <div
         className={
           size === "hero"
-            ? "font-mono text-[clamp(2.75rem,6vw,4.25rem)] font-medium tracking-tight text-white tabular-nums"
+            ? "break-all font-mono text-[clamp(1.85rem,9vw,4.25rem)] font-medium leading-none tracking-tight text-white tabular-nums sm:break-normal sm:text-[clamp(2.5rem,5vw,4.25rem)]"
             : "font-mono text-3xl font-medium text-white tabular-nums"
         }
       >
         {formatLines(display)}
       </div>
       <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--muted)]">
-        <span className="live-tick inline-block h-1.5 w-1.5 bg-[var(--mint)]" />
+        <span className="live-tick inline-block h-1.5 w-1.5 shrink-0 bg-[var(--mint)]" />
         lines counted worldwide
       </div>
     </div>

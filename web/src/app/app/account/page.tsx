@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureProfile } from "@/lib/profile";
-import { getNeighbors, getRank } from "@/lib/leaderboard";
+import { getNeighbors, getRank, getProfileDaily } from "@/lib/leaderboard";
 import { LanguageBars } from "@/components/LanguageBars";
 import { DangerZone } from "@/components/DangerZone";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
+import { UsageSparkline } from "@/components/UsageSparkline";
+import { PrivacyToggle } from "@/components/PrivacyToggle";
 import {
   formatCompact,
   formatLines,
@@ -31,7 +33,7 @@ export default async function AccountPage() {
   if (!profile.onboarded_at) redirect("/app/onboarding");
 
   const admin = createAdminClient();
-  const [rank, neighbors, syncsRes] = await Promise.all([
+  const [rank, neighbors, syncsRes, daily] = await Promise.all([
     getRank(profile.id, profile.total_lines || 0),
     getNeighbors(profile.total_lines || 0, profile.id),
     admin
@@ -40,6 +42,7 @@ export default async function AccountPage() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(12),
+    getProfileDaily(profile.id),
   ]);
   const syncs = syncsRes.data;
   const share = topLanguageShare(
@@ -57,12 +60,12 @@ export default async function AccountPage() {
     : []) as AiSource[];
 
   return (
-    <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden px-4 py-8 md:px-8 md:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden px-3 py-6 sm:px-4 sm:py-8 md:px-8 md:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-medium text-white">Account</h1>
           <p className="mt-1 truncate text-[13px] text-[var(--muted)]">
-            @{profile.handle} · water · fire · code
+            @{profile.handle} · water · tokens · code
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -73,7 +76,7 @@ export default async function AccountPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
         {[
           {
             l: "Lines of code",
@@ -84,19 +87,19 @@ export default async function AccountPage() {
             tone: "code" as const,
           },
           {
-            l: "Tokens burned",
-            v: tokens > 0 ? formatCompact(tokens) : "—",
+            l: "Tokens",
+            v: tokens > 0 ? formatCompact(tokens) : "-",
             h: "from local agent logs",
-            tone: "fire" as const,
+            tone: "tokens" as const,
           },
           {
-            l: "Money burned",
-            v: spend > 0 ? `$${spend.toFixed(2)}` : "—",
+            l: "Spend",
+            v: spend > 0 ? `$${spend.toFixed(2)}` : "-",
             h: "logged cost or list price",
-            tone: "fire" as const,
+            tone: "tokens" as const,
           },
           {
-            l: "Water used",
+            l: "Water",
             v: formatLiters(waterL),
             h: "0.01 ml / token · cache 0.1×",
             tone: "water" as const,
@@ -116,26 +119,26 @@ export default async function AccountPage() {
         ].map((m) => (
           <div
             key={m.l}
-            className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] p-4"
+            className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] p-3 sm:p-4"
           >
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
               <span
-                className={`h-1.5 w-1.5 ${
+                className={`h-1.5 w-1.5 shrink-0 ${
                   m.tone === "water"
                     ? "bg-[var(--water)]"
-                    : m.tone === "fire"
-                      ? "bg-[var(--fire)]"
+                    : m.tone === "tokens"
+                      ? "bg-[var(--tokens)]"
                       : "bg-[var(--mint)]"
                 }`}
               />
               {m.l}
             </div>
             <div
-              className={`mt-2 truncate font-mono text-2xl ${
+              className={`mt-2 truncate font-mono text-xl sm:text-2xl ${
                 m.tone === "water"
                   ? "text-[var(--water)]"
-                  : m.tone === "fire"
-                    ? "text-[var(--fire)]"
+                  : m.tone === "tokens"
+                    ? "text-[var(--tokens)]"
                     : "text-[var(--mint)]"
               }`}
             >
@@ -150,17 +153,24 @@ export default async function AccountPage() {
         ))}
       </div>
 
-      <div className="mt-8 max-w-xl">
-        <p className="mb-2 text-[12px] text-[var(--muted)]">Refresh with one command</p>
+      <div className="mt-6 max-w-xl sm:mt-8">
+        <p className="mb-2 text-[12px] text-[var(--muted)]">
+          Refresh with one command
+        </p>
         <CopyCommand />
-        <p className="mt-2 text-[11px] text-[var(--muted)]">
-          CLI reads Claude / Codex / Gemini / OpenCode / OpenClaw logs for tokens
-          & spend, estimates water at 0.01&nbsp;ml/tok, then counts real project
-          code only (skips vendor, minify, oversize).
+        <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
+          CLI reads Claude / Codex / Cursor (dashboard API) / Gemini / Copilot /
+          OpenCode / OpenClaw / Cline / Roo and more for tokens and spend,
+          estimates water at 0.01&nbsp;ml/tok, then counts real Git project code
+          only (skips vendor, minify, oversize).
         </p>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-6 border border-[var(--line)] bg-[#050505] p-4 sm:mt-8 sm:p-5">
+        <UsageSparkline daily={daily} />
+      </div>
+
+      <div className="mt-6 sm:mt-8">
         <UsageBreakdown
           sources={aiSources}
           totalTokens={tokens}
@@ -172,14 +182,18 @@ export default async function AccountPage() {
         />
       </div>
 
-      <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-2">
-        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-5">
+      <div className="mt-6 sm:mt-8">
+        <PrivacyToggle initialPublic={Boolean(profile.is_public)} />
+      </div>
+
+      <div className="mt-6 grid min-w-0 gap-6 sm:mt-8 lg:grid-cols-2">
+        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-4 sm:p-5">
           <h2 className="text-[13px] text-white">Languages</h2>
           <div className="mt-4">
             <LanguageBars languages={(profile.languages || {}) as Languages} />
           </div>
         </div>
-        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-5">
+        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-4 sm:p-5">
           <h2 className="text-[13px] text-white">Around you</h2>
           <ul className="mt-4 space-y-3 font-mono text-[13px] text-[var(--muted)]">
             <li className="flex min-w-0 justify-between gap-2">
@@ -195,7 +209,7 @@ export default async function AccountPage() {
               <span className="truncate text-white">
                 {neighbors.below
                   ? `@${neighbors.below.handle} · ${formatLines(neighbors.below.total_lines)}`
-                  : "—"}
+                  : "-"}
               </span>
             </li>
           </ul>
@@ -208,7 +222,7 @@ export default async function AccountPage() {
         </div>
       </div>
 
-      <div className="mt-8 min-w-0 overflow-hidden border border-[var(--line)] p-5">
+      <div className="mt-6 min-w-0 overflow-hidden border border-[var(--line)] p-4 sm:mt-8 sm:p-5">
         <h2 className="text-[13px] text-white">Sync history</h2>
         <ul className="mt-4 space-y-2">
           {(syncs || []).length === 0 ? (
@@ -233,15 +247,15 @@ export default async function AccountPage() {
         </ul>
       </div>
 
-      <section className="mt-10 min-w-0 border border-[var(--line)] p-5">
+      <section className="mt-8 min-w-0 border border-[var(--line)] p-4 sm:mt-10 sm:p-5">
         <h2 className="text-[13px] text-white">Session</h2>
         <p className="mt-1 text-[12px] text-[var(--muted)]">
           Sign out of this browser, or permanently delete your account and
           synced data.
         </p>
         <DangerZone />
-        <p className="mt-3 text-[11px] text-[var(--muted)]">
-          Delete is permanent — profile, follows, messages, and sync history go
+        <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+          Delete is permanent. Profile, follows, messages, and sync history go
           with it.
         </p>
       </section>

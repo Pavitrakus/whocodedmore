@@ -33,19 +33,19 @@ export function BoardImpactStrip({
       tone: "code" as const,
     },
     {
-      label: "Tokens burned",
-      value: totalTokens > 0 ? formatCompact(totalTokens) : "—",
+      label: "Tokens",
+      value: totalTokens > 0 ? formatCompact(totalTokens) : "-",
       hint: "from agent logs",
-      tone: "fire" as const,
+      tone: "tokens" as const,
     },
     {
-      label: "Money burned",
-      value: totalSpend > 0 ? `$${formatCompact(totalSpend)}` : "—",
-      hint: "est. spend",
-      tone: "fire" as const,
+      label: "Spend",
+      value: totalSpend > 0 ? `$${formatCompact(totalSpend)}` : "-",
+      hint: "est. list / billed",
+      tone: "tokens" as const,
     },
     {
-      label: "Water used",
+      label: "Water",
       value: formatLiters(water),
       hint: "0.01 ml / tok",
       tone: "water" as const,
@@ -54,12 +54,12 @@ export function BoardImpactStrip({
 
   const accent = {
     code: "text-[var(--mint)]",
-    fire: "text-[var(--fire)]",
+    tokens: "text-[var(--tokens)]",
     water: "text-[var(--water)]",
   };
   const bar = {
     code: "bg-[var(--mint)]",
-    fire: "bg-[var(--fire)]",
+    tokens: "bg-[var(--tokens)]",
     water: "bg-[var(--water)]",
   };
 

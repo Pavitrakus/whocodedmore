@@ -19,9 +19,17 @@ export const metadata = { title: "Board" };
 export default async function AppBoardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{ lang?: string; period?: string; sort?: string }>;
 }) {
-  const { lang } = await searchParams;
+  const { lang, period: periodRaw, sort: sortRaw } = await searchParams;
+  const period =
+    periodRaw === "today" || periodRaw === "7d" || periodRaw === "30d"
+      ? periodRaw
+      : "all";
+  const sort =
+    sortRaw === "tokens" || sortRaw === "cost" || sortRaw === "water"
+      ? sortRaw
+      : "lines";
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,7 +42,7 @@ export default async function AppBoardPage({
   const admin = createAdminClient();
   const [rank, board, impact, followingRes, followerRes] = await Promise.all([
     getRank(profile.id, profile.total_lines || 0),
-    getLeaderboard(lang),
+    getLeaderboard(lang, period, sort),
     getBoardImpact(),
     admin
       .from("follows")
@@ -93,7 +101,7 @@ export default async function AppBoardPage({
           />
           <Stat
             label="Top lang"
-            value={profile.top_language || "—"}
+            value={profile.top_language || "-"}
             sub="from last sync"
           />
           <Stat
@@ -112,20 +120,20 @@ export default async function AppBoardPage({
             value={
               profile.ai_tokens > 0
                 ? formatCompact(Number(profile.ai_tokens))
-                : "—"
+                : "-"
             }
             sub="agent logs"
-            tone="fire"
+            tone="tokens"
           />
           <Stat
             label="Est. spend"
             value={
               Number(profile.ai_estimated_cost) > 0
                 ? `$${Number(profile.ai_estimated_cost).toFixed(0)}`
-                : "—"
+                : "-"
             }
             sub="approx"
-            tone="fire"
+            tone="tokens"
           />
         </div>
       </div>
@@ -161,7 +169,7 @@ export default async function AppBoardPage({
     <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden lg:flex-row">
       <ResizableProfileRail>{profileCard}</ResizableProfileRail>
 
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col p-5 lg:py-8 lg:pl-8 lg:pr-6">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden p-3 sm:p-5 lg:py-8 lg:pl-8 lg:pr-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -172,7 +180,7 @@ export default async function AppBoardPage({
               </span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--muted)]">
-              Lines ranked · tokens & burn when you sync them
+              Lines ranked · tokens and spend when you sync them
             </p>
           </div>
         </div>
@@ -190,7 +198,12 @@ export default async function AppBoardPage({
             <div className="h-80 animate-pulse border border-[var(--line)] bg-[#050505]" />
           }
         >
-          <LeaderboardTable entries={entries} activeLang={lang} />
+          <LeaderboardTable
+            entries={entries}
+            activeLang={lang}
+            period={period}
+            sort={sort}
+          />
         </Suspense>
       </section>
     </main>
@@ -206,19 +219,19 @@ function Stat({
   label: string;
   value: string;
   sub?: string;
-  tone?: "code" | "fire" | "water";
+  tone?: "code" | "tokens" | "water";
 }) {
   const color =
     tone === "water"
       ? "text-[var(--water)]"
-      : tone === "fire"
-        ? "text-[var(--fire)]"
+      : tone === "tokens"
+        ? "text-[var(--tokens)]"
         : "text-[var(--mint)]";
   const dot =
     tone === "water"
       ? "bg-[var(--water)]"
-      : tone === "fire"
-        ? "bg-[var(--fire)]"
+      : tone === "tokens"
+        ? "bg-[var(--tokens)]"
         : "bg-[var(--mint)]";
   return (
     <div className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] p-3">

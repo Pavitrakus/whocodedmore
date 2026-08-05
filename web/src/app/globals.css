@@ -10,8 +10,10 @@
   --mint-dim: rgba(61, 255, 181, 0.12);
   --water: #4da3ff;
   --water-dim: rgba(77, 163, 255, 0.12);
-  --fire: #ff9f1c;
-  --fire-dim: rgba(255, 159, 28, 0.12);
+  --tokens: #ff9f1c;
+  --tokens-dim: rgba(255, 159, 28, 0.12);
+  --fire: var(--tokens);
+  --fire-dim: var(--tokens-dim);
 }
 
 @theme inline {
@@ -103,7 +105,7 @@ code,
   }
 }
 
-/* Single intentional entry — no float spam */
+/* Single intentional entry - no float spam */
 @keyframes rise {
   from {
     opacity: 0;
@@ -130,7 +132,7 @@ code,
   animation: slide 0.9s ease-in-out infinite;
 }
 
-/* Soft route content enter — keeps taps feeling alive */
+/* Soft route content enter - keeps taps feeling alive */
 @keyframes soft-in {
   from {
     opacity: 0.55;

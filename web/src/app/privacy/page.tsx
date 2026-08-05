@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const metadata = {
   title: "Privacy",
-  description: "What whocodedmore collects — and what it never takes.",
+  description: "What whocodedmore collects - and what it never takes.",
 };
 
 export default function PrivacyPage() {

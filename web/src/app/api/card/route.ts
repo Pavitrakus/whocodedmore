@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   <text x="64" y="260" fill="#a1a1aa" font-family="ui-sans-serif,system-ui,sans-serif" font-size="20" letter-spacing="3">TOTAL LINES WRITTEN</text>
   <text x="64" y="340" fill="#ffffff" font-family="ui-monospace,monospace" font-size="72" font-weight="700">${formatLines(profile.total_lines)}</text>
   <text x="64" y="410" fill="#3DFFB5" font-family="ui-monospace,monospace" font-size="32">#${rank} <tspan fill="#a1a1aa">of ${formatLines(totalDevs)}</tspan></text>
-  <text x="64" y="480" fill="#a1a1aa" font-family="ui-sans-serif,system-ui,sans-serif" font-size="22">Top language: <tspan fill="#ffffff">${escapeXml(profile.top_language || "—")}${topShare ? ` (${topShare}%)` : ""}</tspan></text>
+  <text x="64" y="480" fill="#a1a1aa" font-family="ui-sans-serif,system-ui,sans-serif" font-size="22">Top language: <tspan fill="#ffffff">${escapeXml(profile.top_language || "-")}${topShare ? ` (${topShare}%)` : ""}</tspan></text>
   <text x="64" y="${h - 48}" fill="#a1a1aa" font-family="ui-monospace,monospace" font-size="18">whocodedmore.com/u/${escapeXml(profile.handle)}</text>
 </svg>`;
 
