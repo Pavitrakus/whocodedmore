@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { createClient } from "@/lib/supabase/server";
+import { SiteChrome } from "@/components/SiteChrome";
+import "./globals.css";
+
+const sans = IBM_Plex_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
+const mono = IBM_Plex_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "whocodedmore",
+    template: "%s — whocodedmore",
+  },
+  description:
+    "Run one command. Count your lines of code. Climb the board. Only numbers leave your machine.",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+  ),
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const meta = user?.user_metadata || {};
+  const handle = user
+    ? String(
+        meta.user_name ||
+          meta.preferred_username ||
+          user.email?.split("@")[0] ||
+          ""
+      ).toLowerCase() || null
+    : null;
+  const avatarUrl = (meta.avatar_url as string) || null;
+
+  return (
+    <html
+      lang="en"
+      className={`${sans.variable} ${mono.variable} h-full antialiased`}
+    >
+      <body className="flex min-h-dvh flex-col overflow-x-hidden">
+        <SiteChrome
+          handle={handle}
+          avatarUrl={avatarUrl}
+          signedIn={Boolean(user)}
+          hideFooter={Boolean(user)}
+        >
+          {children}
+        </SiteChrome>
+      </body>
+    </html>
+  );
+}

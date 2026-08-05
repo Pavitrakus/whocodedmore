@@ -1,0 +1,250 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureProfile } from "@/lib/profile";
+import { getNeighbors, getRank } from "@/lib/leaderboard";
+import { LanguageBars } from "@/components/LanguageBars";
+import { DangerZone } from "@/components/DangerZone";
+import { GitHubStarButton } from "@/components/GitHubStarButton";
+import {
+  formatCompact,
+  formatLines,
+  relativeTime,
+  topLanguageShare,
+  type Languages,
+} from "@/lib/types";
+import { formatLiters, litersFromTokens } from "@/lib/site";
+import { CopyCommand } from "@/components/CopyCommand";
+import { UsageBreakdown, type AiSource } from "@/components/UsageBreakdown";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Account" };
+
+export default async function AccountPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const profile = await ensureProfile(user);
+  if (!profile.onboarded_at) redirect("/app/onboarding");
+
+  const admin = createAdminClient();
+  const [rank, neighbors, syncsRes] = await Promise.all([
+    getRank(profile.id, profile.total_lines || 0),
+    getNeighbors(profile.total_lines || 0, profile.id),
+    admin
+      .from("syncs")
+      .select("id, total_lines, languages, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(12),
+  ]);
+  const syncs = syncsRes.data;
+  const share = topLanguageShare(
+    (profile.languages || {}) as Languages,
+    profile.top_language
+  );
+  const tokens = Number(profile.ai_tokens) || 0;
+  const spend = Number(profile.ai_estimated_cost) || 0;
+  const waterL =
+    Number(profile.water_liters) > 0
+      ? Number(profile.water_liters)
+      : litersFromTokens(tokens);
+  const aiSources = (Array.isArray(profile.ai_sources)
+    ? profile.ai_sources
+    : []) as AiSource[];
+
+  return (
+    <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden px-4 py-8 md:px-8 md:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-medium text-white">Account</h1>
+          <p className="mt-1 truncate text-[13px] text-[var(--muted)]">
+            @{profile.handle} · water · fire · code
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/app" className="btn-outline shrink-0 !h-9 !text-[12px]">
+            ← Board
+          </Link>
+          <GitHubStarButton compact />
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          {
+            l: "Lines of code",
+            v: formatLines(profile.total_lines || 0),
+            h: profile.top_language
+              ? `${profile.top_language}${share ? ` ${share}%` : ""}`
+              : "authentic project scan",
+            tone: "code" as const,
+          },
+          {
+            l: "Tokens burned",
+            v: tokens > 0 ? formatCompact(tokens) : "—",
+            h: "from local agent logs",
+            tone: "fire" as const,
+          },
+          {
+            l: "Money burned",
+            v: spend > 0 ? `$${spend.toFixed(2)}` : "—",
+            h: "logged cost or list price",
+            tone: "fire" as const,
+          },
+          {
+            l: "Water used",
+            v: formatLiters(waterL),
+            h: "0.01 ml / token · cache 0.1×",
+            tone: "water" as const,
+          },
+          {
+            l: "Rank",
+            v: `#${rank}`,
+            h: "global lines board",
+            tone: "code" as const,
+          },
+          {
+            l: "Streak",
+            v: `${profile.streak_current || 0} days`,
+            h: `best ${profile.streak_best || 0}`,
+            tone: "code" as const,
+          },
+        ].map((m) => (
+          <div
+            key={m.l}
+            className="min-w-0 overflow-hidden border border-[var(--line)] bg-[#050505] p-4"
+          >
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
+              <span
+                className={`h-1.5 w-1.5 ${
+                  m.tone === "water"
+                    ? "bg-[var(--water)]"
+                    : m.tone === "fire"
+                      ? "bg-[var(--fire)]"
+                      : "bg-[var(--mint)]"
+                }`}
+              />
+              {m.l}
+            </div>
+            <div
+              className={`mt-2 truncate font-mono text-2xl ${
+                m.tone === "water"
+                  ? "text-[var(--water)]"
+                  : m.tone === "fire"
+                    ? "text-[var(--fire)]"
+                    : "text-[var(--mint)]"
+              }`}
+            >
+              {m.v}
+            </div>
+            {m.h ? (
+              <div className="mt-1 truncate text-[11px] text-[var(--muted)]">
+                {m.h}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 max-w-xl">
+        <p className="mb-2 text-[12px] text-[var(--muted)]">Refresh with one command</p>
+        <CopyCommand />
+        <p className="mt-2 text-[11px] text-[var(--muted)]">
+          CLI reads Claude / Codex / Gemini / OpenCode / OpenClaw logs for tokens
+          & spend, estimates water at 0.01&nbsp;ml/tok, then counts real project
+          code only (skips vendor, minify, oversize).
+        </p>
+      </div>
+
+      <div className="mt-8">
+        <UsageBreakdown
+          sources={aiSources}
+          totalTokens={tokens}
+          totalSpend={spend}
+          totalWater={waterL}
+          scanFiles={Number(profile.scan_files) || 0}
+          scanSkipped={Number(profile.scan_skipped) || 0}
+          integrity={profile.scan_integrity}
+        />
+      </div>
+
+      <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-2">
+        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-5">
+          <h2 className="text-[13px] text-white">Languages</h2>
+          <div className="mt-4">
+            <LanguageBars languages={(profile.languages || {}) as Languages} />
+          </div>
+        </div>
+        <div className="min-w-0 overflow-hidden border border-[var(--line)] p-5">
+          <h2 className="text-[13px] text-white">Around you</h2>
+          <ul className="mt-4 space-y-3 font-mono text-[13px] text-[var(--muted)]">
+            <li className="flex min-w-0 justify-between gap-2">
+              <span className="shrink-0">Above</span>
+              <span className="truncate text-white">
+                {neighbors.above
+                  ? `@${neighbors.above.handle} · ${formatLines(neighbors.above.total_lines)}`
+                  : "you're #1"}
+              </span>
+            </li>
+            <li className="flex min-w-0 justify-between gap-2">
+              <span className="shrink-0">Below</span>
+              <span className="truncate text-white">
+                {neighbors.below
+                  ? `@${neighbors.below.handle} · ${formatLines(neighbors.below.total_lines)}`
+                  : "—"}
+              </span>
+            </li>
+          </ul>
+          <div className="mt-6 border-t border-[var(--line)] pt-4 font-mono text-[12px] text-[var(--muted)]">
+            Command used
+            <div className="mt-1 truncate text-white">
+              npx whocodedmore@latest
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-8 min-w-0 overflow-hidden border border-[var(--line)] p-5">
+        <h2 className="text-[13px] text-white">Sync history</h2>
+        <ul className="mt-4 space-y-2">
+          {(syncs || []).length === 0 ? (
+            <li className="text-[13px] text-[var(--muted)]">
+              No syncs yet. Run the CLI in a project folder.
+            </li>
+          ) : (
+            syncs!.map((s) => (
+              <li
+                key={s.id}
+                className="flex justify-between gap-3 border-t border-[var(--line)] pt-2 font-mono text-[12px]"
+              >
+                <span className="truncate text-white">
+                  {formatLines(s.total_lines)} lines
+                </span>
+                <span className="shrink-0 text-[var(--muted)]">
+                  {relativeTime(s.created_at)}
+                </span>
+              </li>
+            ))
+          )}
+        </ul>
+      </div>
+
+      <section className="mt-10 min-w-0 border border-[var(--line)] p-5">
+        <h2 className="text-[13px] text-white">Session</h2>
+        <p className="mt-1 text-[12px] text-[var(--muted)]">
+          Sign out of this browser, or permanently delete your account and
+          synced data.
+        </p>
+        <DangerZone />
+        <p className="mt-3 text-[11px] text-[var(--muted)]">
+          Delete is permanent — profile, follows, messages, and sync history go
+          with it.
+        </p>
+      </section>
+    </main>
+  );
+}
