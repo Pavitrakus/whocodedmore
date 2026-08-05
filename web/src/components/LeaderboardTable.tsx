@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { GitHubLink } from "@/components/GitHubLink";
@@ -62,6 +63,26 @@ function chipClass(active: boolean, accent?: "tokens" | "plain") {
   return "shrink-0 border border-[var(--line)] px-2.5 py-1.5 text-[11px] text-[var(--muted)] transition hover:border-[#444] hover:text-white sm:px-3 sm:text-xs";
 }
 
+function FilterIcon({ open }: { open?: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden
+      className={open ? "text-white" : undefined}
+    >
+      <path
+        d="M2 3.5h12M4 8h8M6 12.5h4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="square"
+      />
+    </svg>
+  );
+}
+
 export function LeaderboardTable({
   entries,
   activeLang,
@@ -78,6 +99,12 @@ export function LeaderboardTable({
   const current = activeLang || searchParams.get("lang") || "";
   const currentPeriod = period || searchParams.get("period") || "all";
   const currentSort = sort || searchParams.get("sort") || "lines";
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const filterCount =
+    (currentPeriod !== "all" ? 1 : 0) +
+    (currentSort !== "lines" ? 1 : 0) +
+    (current ? 1 : 0);
 
   function push(next: { lang?: string; period?: string; sort?: string }) {
     const params = new URLSearchParams();
@@ -91,9 +118,53 @@ export function LeaderboardTable({
     router.push(q ? `/app?${q}` : "/app");
   }
 
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setFiltersOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtersOpen]);
+
+  const sortLabel =
+    SORTS.find((s) => s.id === currentSort)?.label || "Lines";
+  const periodLabel =
+    PERIODS.find((p) => p.id === currentPeriod)?.label || "All";
+
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="mb-2.5 sm:mb-3">
+      {/* Mobile toolbar: summary + filter icon */}
+      <div className="mb-3 flex items-center justify-between gap-2 sm:hidden">
+        <p className="min-w-0 truncate text-[12px] text-[var(--muted)]">
+          <span className="text-white">{sortLabel}</span>
+          <span className="mx-1.5 text-[#333]">·</span>
+          {periodLabel}
+          {current ? (
+            <>
+              <span className="mx-1.5 text-[#333]">·</span>
+              {current}
+            </>
+          ) : null}
+        </p>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-[var(--line)] bg-[#0a0a0a] px-3 text-[12px] text-[var(--muted)] transition hover:border-[#444] hover:text-white"
+          aria-label="Open filters"
+        >
+          <FilterIcon />
+          Filters
+          {filterCount > 0 ? (
+            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center bg-[var(--mint)] px-1 font-mono text-[10px] text-black">
+              {filterCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {/* Desktop: keep chips inline */}
+      <div className="mb-2.5 hidden sm:mb-3 sm:block">
         <ChipRow>
           {PERIODS.map((p, i) => {
             const active = currentPeriod === p.id;
@@ -106,16 +177,15 @@ export function LeaderboardTable({
                 className={chipClass(active)}
                 title={full.label}
               >
-                <span className="sm:hidden">{p.label}</span>
-                <span className="hidden sm:inline">{full.label}</span>
+                {full.label}
               </button>
             );
           })}
         </ChipRow>
       </div>
 
-      <div className="mb-2.5 flex min-w-0 items-center gap-2 sm:mb-3">
-        <span className="hidden shrink-0 text-[11px] uppercase tracking-wider text-[var(--muted)] sm:inline">
+      <div className="mb-2.5 hidden min-w-0 items-center gap-2 sm:mb-3 sm:flex">
+        <span className="shrink-0 text-[11px] uppercase tracking-wider text-[var(--muted)]">
           Rank by
         </span>
         <ChipRow>
@@ -135,7 +205,7 @@ export function LeaderboardTable({
         </ChipRow>
       </div>
 
-      <div className="mb-3 sm:mb-4">
+      <div className="mb-3 hidden sm:mb-4 sm:block">
         <ChipRow>
           {LANGS.map((lang) => {
             const active =
@@ -148,19 +218,7 @@ export function LeaderboardTable({
                 onClick={() => push({ lang: lang === "All" ? "" : lang })}
                 className={chipClass(active)}
               >
-                {lang === "TypeScript" ? (
-                  <>
-                    <span className="sm:hidden">TS</span>
-                    <span className="hidden sm:inline">TypeScript</span>
-                  </>
-                ) : lang === "JavaScript" ? (
-                  <>
-                    <span className="sm:hidden">JS</span>
-                    <span className="hidden sm:inline">JavaScript</span>
-                  </>
-                ) : (
-                  lang
-                )}
+                {lang}
               </button>
             );
           })}
@@ -179,75 +237,40 @@ export function LeaderboardTable({
         </p>
       ) : null}
 
-      {/* Mobile cards */}
-      <div className="space-y-2 sm:hidden">
-        {entries.map((e) => {
-          const tokens = Number(e.ai_tokens) || 0;
-          const cost = Number(e.ai_estimated_cost) || 0;
-          const water =
-            Number(e.water_liters) > 0
-              ? Number(e.water_liters)
-              : litersFromTokens(tokens);
-          const gh = e.github_login || e.handle;
-          return (
-            <div
-              key={e.id}
-              className="flex gap-3 border border-[var(--line)] bg-[#050505] p-3"
-            >
-              <div className="pt-0.5 font-mono text-[12px] text-[var(--muted)]">
-                {e.rank}
-              </div>
-              <Avatar src={e.avatar_url} handle={gh} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <Link
-                    href={`/u/${e.handle}`}
-                    className="truncate text-[13px] font-medium text-white"
-                  >
-                    @{e.handle}
-                  </Link>
-                  <GitHubLink login={gh} />
-                </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px]">
-                  <span className="text-[var(--mint)]">
-                    {formatCompact(e.total_lines)} loc
-                  </span>
-                  <span className="text-[var(--tokens)]">
-                    {tokens > 0 ? formatCompact(tokens) : "-"} tok
-                  </span>
-                  <span className="text-[var(--water)]">
-                    {water > 0 ? formatLiters(water) : "-"}
-                  </span>
-                  <span className="text-[var(--muted)]">
-                    {e.streak_current || 0}d streak
-                  </span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <p className="mb-2 text-[11px] text-[var(--muted)] sm:hidden">
+        Swipe sideways for tokens, water, and more
+      </p>
 
-      {/* Desktop table */}
-      <div className="hidden min-h-0 min-w-0 flex-1 overflow-auto border border-[var(--line)] bg-[#050505] sm:block">
-        <table className="w-full min-w-0 table-auto text-left text-sm">
+      {/* Full board: horizontal scroll on phone, normal on desktop */}
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto border border-[var(--line)] bg-[#050505] overscroll-x-contain">
+        <table className="w-max min-w-full text-left text-sm">
           <thead className="sticky top-0 z-10 bg-[#050505]">
-            <tr className="border-b border-[var(--line)] text-[11px] uppercase tracking-wider text-[var(--muted)]">
-              <th className="px-3 py-3 font-medium md:px-4">#</th>
-              <th className="px-3 py-3 font-medium md:px-4">Dev</th>
-              <th className="px-3 py-3 font-medium md:px-4">Lines</th>
-              <th className="px-3 py-3 font-medium md:px-4">Streak</th>
-              <th className="hidden px-3 py-3 font-medium md:table-cell md:px-4">
+            <tr className="border-b border-[var(--line)] text-[10px] uppercase tracking-wider text-[var(--muted)] sm:text-[11px]">
+              <th className="sticky left-0 z-20 bg-[#050505] px-2.5 py-2.5 font-medium sm:static sm:px-3 sm:py-3 md:px-4">
+                #
+              </th>
+              <th className="sticky left-8 z-20 bg-[#050505] px-2.5 py-2.5 font-medium sm:static sm:left-auto sm:px-3 sm:py-3 md:px-4">
+                Dev
+              </th>
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
+                Lines
+              </th>
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
+                Streak
+              </th>
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
                 Tokens
               </th>
-              <th className="hidden px-4 py-3 font-medium lg:table-cell">$</th>
-              <th className="hidden px-4 py-3 font-medium lg:table-cell">
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
+                $
+              </th>
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
                 Water
               </th>
-              <th className="hidden px-4 py-3 font-medium xl:table-cell">
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
                 Top lang
               </th>
-              <th className="hidden px-4 py-3 font-medium xl:table-cell">
+              <th className="px-2.5 py-2.5 font-medium sm:px-3 sm:py-3 md:px-4">
                 Synced
               </th>
             </tr>
@@ -266,17 +289,17 @@ export function LeaderboardTable({
                   key={e.id}
                   className="border-b border-[var(--line)] transition hover:bg-white/[0.03]"
                 >
-                  <td className="px-3 py-3 font-mono text-[var(--muted)] md:px-4">
+                  <td className="sticky left-0 z-[1] bg-[#050505] px-2.5 py-2.5 font-mono text-[var(--muted)] sm:static sm:px-3 sm:py-3 md:px-4">
                     {e.rank}
                   </td>
-                  <td className="min-w-0 px-3 py-3 md:px-4">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar src={e.avatar_url} handle={gh} size={32} />
+                  <td className="sticky left-8 z-[1] min-w-[9.5rem] bg-[#050505] px-2.5 py-2.5 sm:static sm:min-w-0 sm:px-3 sm:py-3 md:px-4">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar src={e.avatar_url} handle={gh} size={28} />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <Link
                             href={`/u/${e.handle}`}
-                            className="truncate font-medium text-white hover:text-[var(--mint)]"
+                            className="max-w-[7rem] truncate text-[13px] font-medium text-white hover:text-[var(--mint)] sm:max-w-none sm:text-sm"
                           >
                             @{e.handle}
                           </Link>
@@ -285,25 +308,30 @@ export function LeaderboardTable({
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-3 font-mono text-[var(--mint)] md:px-4">
-                    {formatLines(e.total_lines)}
+                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--mint)] sm:px-3 sm:py-3 md:px-4">
+                    <span className="sm:hidden">
+                      {formatCompact(e.total_lines)}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatLines(e.total_lines)}
+                    </span>
                   </td>
-                  <td className="px-3 py-3 font-mono text-[var(--muted)] md:px-4">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--muted)] sm:px-3 sm:py-3 md:px-4">
                     {e.streak_current || 0}d
                   </td>
-                  <td className="hidden px-3 py-3 font-mono text-[var(--tokens)] md:table-cell md:px-4">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--tokens)] sm:px-3 sm:py-3 md:px-4">
                     {tokens > 0 ? formatCompact(tokens) : "-"}
                   </td>
-                  <td className="hidden px-4 py-3 font-mono text-[var(--tokens)] lg:table-cell">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--tokens)] sm:px-3 sm:py-3 md:px-4">
                     {cost > 0 ? `$${cost.toFixed(2)}` : "-"}
                   </td>
-                  <td className="hidden px-4 py-3 font-mono text-[var(--water)] lg:table-cell">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[var(--water)] sm:px-3 sm:py-3 md:px-4">
                     {water > 0 ? formatLiters(water) : "-"}
                   </td>
-                  <td className="hidden truncate px-4 py-3 text-[var(--muted)] xl:table-cell">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-[var(--muted)] sm:px-3 sm:py-3 md:px-4">
                     {e.top_language || "-"}
                   </td>
-                  <td className="hidden px-4 py-3 text-[var(--muted)] xl:table-cell">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-[var(--muted)] sm:px-3 sm:py-3 md:px-4">
                     {e.last_synced_at
                       ? relativeTime(e.last_synced_at)
                       : "-"}
@@ -314,6 +342,91 @@ export function LeaderboardTable({
           </tbody>
         </table>
       </div>
+
+      {/* Mobile filter sheet */}
+      {filtersOpen ? (
+        <div className="fixed inset-0 z-50 sm:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/70"
+            aria-label="Close filters"
+            onClick={() => setFiltersOpen(false)}
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto border-t border-[var(--line)] bg-[#0a0a0a] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-[15px] font-medium text-white">Filters</h2>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="text-[13px] text-[var(--muted)] hover:text-white"
+              >
+                Done
+              </button>
+            </div>
+
+            <section className="mb-5">
+              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                Period
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {PERIODS.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => push({ period: p.id })}
+                    className={chipClass(currentPeriod === p.id)}
+                  >
+                    {PERIODS_FULL[i].label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="mb-5">
+              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                Rank by
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {SORTS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => push({ sort: s.id })}
+                    className={chipClass(currentSort === s.id, "tokens")}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="mb-2">
+              <h3 className="mb-2 text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                Language
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {LANGS.map((lang) => {
+                  const active =
+                    (lang === "All" && !current) ||
+                    lang.toLowerCase() === current.toLowerCase();
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() =>
+                        push({ lang: lang === "All" ? "" : lang })
+                      }
+                      className={chipClass(active)}
+                    >
+                      {lang}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
