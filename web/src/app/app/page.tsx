@@ -12,6 +12,8 @@ import { ensureProfile } from "@/lib/profile";
 import { InstantLink } from "@/components/InstantLink";
 import { CopyCommand } from "@/components/CopyCommand";
 import { formatLiters, litersFromTokens } from "@/lib/site";
+import { Avatar } from "@/components/Avatar";
+import { GitHubLink } from "@/components/GitHubLink";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Board" };
@@ -62,21 +64,22 @@ export default async function AppBoardPage({
       ? Number(profile.water_liters)
       : litersFromTokens(Number(profile.ai_tokens) || 0);
 
+  const gh = profile.github_login || profile.handle;
   const profileCard = (
     <>
       <div className="flex items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={
-            profile.avatar_url ||
-            `https://avatars.githubusercontent.com/${profile.handle}`
-          }
-          alt=""
-          className="h-14 w-14 shrink-0 border border-[var(--line)] object-cover"
+        <Avatar
+          src={profile.avatar_url}
+          handle={gh}
+          size={56}
+          className="h-14 w-14"
         />
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-medium text-white">
-            @{profile.handle}
+          <div className="flex items-center gap-1.5">
+            <div className="truncate text-[15px] font-medium text-white">
+              @{profile.handle}
+            </div>
+            <GitHubLink login={gh} />
           </div>
           <div className="font-mono text-[13px] text-[var(--mint)]">#{rank}</div>
         </div>

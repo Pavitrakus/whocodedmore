@@ -18,6 +18,14 @@ export type Profile = {
   ai_estimated_cost?: number;
   water_liters?: number;
   streak_current?: number;
+  streak_best?: number;
+  github_login?: string | null;
+  is_bot?: boolean;
+  ai_sources?: unknown;
+  scan_files?: number;
+  scan_skipped?: number;
+  scan_integrity?: string | null;
+  onboarded_at?: string | null;
 };
 
 export type LeaderboardEntry = Profile & {

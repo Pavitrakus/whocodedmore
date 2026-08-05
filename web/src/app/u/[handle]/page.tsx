@@ -6,6 +6,9 @@ import { ShareActions } from "@/components/ShareActions";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { UsageBreakdown, type AiSource } from "@/components/UsageBreakdown";
 import { UsageSparkline } from "@/components/UsageSparkline";
+import { ActivityHeatmap } from "@/components/ActivityHeatmap";
+import { Avatar } from "@/components/Avatar";
+import { GitHubLink } from "@/components/GitHubLink";
 import { getProfileByHandle } from "@/lib/leaderboard";
 import { formatCompact, formatLines, relativeTime } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
@@ -80,21 +83,24 @@ export default async function ProfilePage({
         </div>
 
         <div className="mt-8 flex items-center gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={
-              profile.avatar_url ||
-              `https://avatars.githubusercontent.com/${profile.handle}`
-            }
-            alt=""
-            className="h-14 w-14 border border-[var(--line)]"
+          <Avatar
+            src={profile.avatar_url}
+            handle={profile.github_login || profile.handle}
+            size={56}
+            className="h-14 w-14"
           />
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold text-white">
-              @{profile.handle}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-2xl font-semibold text-white">
+                @{profile.handle}
+              </h1>
+              <GitHubLink login={profile.github_login || profile.handle} />
+            </div>
             <p className="truncate text-[13px] text-[var(--muted)]">
               {profile.display_name}
+              {profile.streak_current
+                ? ` · ${profile.streak_current}d streak`
+                : ""}
               {profile.last_synced_at
                 ? ` · synced ${relativeTime(profile.last_synced_at)}`
                 : " · not synced yet"}
@@ -133,8 +139,13 @@ export default async function ProfilePage({
           />
         </div>
 
-        <div className="mt-8 border border-[var(--line)] bg-[#050505] p-5">
-          <UsageSparkline daily={daily || []} />
+        <div className="mt-8 grid gap-4 lg:grid-cols-2">
+          <div className="border border-[var(--line)] bg-[#050505] p-5">
+            <ActivityHeatmap daily={daily || []} />
+          </div>
+          <div className="border border-[var(--line)] bg-[#050505] p-5">
+            <UsageSparkline daily={daily || []} />
+          </div>
         </div>
 
         <div className="mt-8 border border-[var(--line)] bg-[#050505] p-5">

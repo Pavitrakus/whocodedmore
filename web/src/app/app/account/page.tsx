@@ -8,6 +8,9 @@ import { LanguageBars } from "@/components/LanguageBars";
 import { DangerZone } from "@/components/DangerZone";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { UsageSparkline } from "@/components/UsageSparkline";
+import { ActivityHeatmap } from "@/components/ActivityHeatmap";
+import { Avatar } from "@/components/Avatar";
+import { GitHubLink } from "@/components/GitHubLink";
 import { PrivacyToggle } from "@/components/PrivacyToggle";
 import {
   formatCompact,
@@ -58,15 +61,24 @@ export default async function AccountPage() {
   const aiSources = (Array.isArray(profile.ai_sources)
     ? profile.ai_sources
     : []) as AiSource[];
+  const gh = profile.github_login || profile.handle;
 
   return (
     <main className="flex w-full min-w-0 flex-1 flex-col overflow-x-hidden px-3 py-6 sm:px-4 sm:py-8 md:px-8 md:py-10">
       <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-medium text-white">Account</h1>
-          <p className="mt-1 truncate text-[13px] text-[var(--muted)]">
-            @{profile.handle} · water · tokens · code
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar src={profile.avatar_url} handle={gh} size={48} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-2xl font-medium text-white">
+                @{profile.handle}
+              </h1>
+              <GitHubLink login={gh} />
+            </div>
+            <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+              Rank #{rank} · water · tokens · code
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/app" className="btn-outline shrink-0 !h-9 !text-[12px]">
@@ -158,16 +170,15 @@ export default async function AccountPage() {
           Refresh with one command
         </p>
         <CopyCommand />
-        <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
-          CLI reads Claude / Codex / Cursor (dashboard API) / Gemini / Copilot /
-          OpenCode / OpenClaw / Cline / Roo and more for tokens and spend,
-          estimates water at 0.01&nbsp;ml/tok, then counts real Git project code
-          only (skips vendor, minify, oversize).
-        </p>
       </div>
 
-      <div className="mt-6 border border-[var(--line)] bg-[#050505] p-4 sm:mt-8 sm:p-5">
-        <UsageSparkline daily={daily} />
+      <div className="mt-6 grid min-w-0 gap-4 sm:mt-8 lg:grid-cols-2">
+        <div className="min-w-0 border border-[var(--line)] bg-[#050505] p-4 sm:p-5">
+          <ActivityHeatmap daily={daily} />
+        </div>
+        <div className="min-w-0 border border-[var(--line)] bg-[#050505] p-4 sm:p-5">
+          <UsageSparkline daily={daily} />
+        </div>
       </div>
 
       <div className="mt-6 sm:mt-8">
@@ -213,12 +224,6 @@ export default async function AccountPage() {
               </span>
             </li>
           </ul>
-          <div className="mt-6 border-t border-[var(--line)] pt-4 font-mono text-[12px] text-[var(--muted)]">
-            Command used
-            <div className="mt-1 truncate text-white">
-              npx whocodedmore@latest
-            </div>
-          </div>
         </div>
       </div>
 
@@ -254,10 +259,6 @@ export default async function AccountPage() {
           synced data.
         </p>
         <DangerZone />
-        <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted)]">
-          Delete is permanent. Profile, follows, messages, and sync history go
-          with it.
-        </p>
       </section>
     </main>
   );

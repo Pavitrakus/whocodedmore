@@ -113,14 +113,17 @@ export function UsageBreakdown({
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-[var(--line)]">
+          <ul className="grid gap-0 sm:grid-cols-2 lg:grid-cols-3">
             {[...active, ...subscriptions.filter((s) => !active.includes(s))].map(
               (s) => {
                 const Icon = iconForSource(s.source);
                 const share =
                   s.tokens > 0 ? Math.round((s.tokens / max) * 100) : 0;
                 return (
-                  <li key={s.source} className="min-w-0 px-3 py-4 sm:px-4 md:px-5">
+                  <li
+                    key={s.source}
+                    className="min-w-0 border-b border-[var(--line)] px-3 py-4 sm:border-r sm:px-4 md:px-5 [&:nth-child(2n)]:sm:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(3n)]:border-r-0"
+                  >
                     <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="mt-0.5 shrink-0 text-white/80">
@@ -169,7 +172,7 @@ export function UsageBreakdown({
                     </p>
                     {s.models && s.models.length > 0 ? (
                       <ul className="mt-2 space-y-1.5 border-t border-[var(--line)] pt-2">
-                        {s.models.slice(0, 8).map((m) => (
+                        {s.models.slice(0, 4).map((m) => (
                           <li
                             key={m.model}
                             className="flex min-w-0 items-baseline justify-between gap-2 font-mono text-[11px]"
@@ -208,7 +211,7 @@ export function UsageBreakdown({
                   {modelRows.length} models
                 </p>
               </div>
-              <ul className="space-y-2.5">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {modelRows.map((m) => {
                   const share = Math.round((m.tokens / modelMax) * 100);
                   return (

@@ -14,6 +14,7 @@ export type AppProfile = Profile & {
   scan_skipped?: number;
   scan_integrity?: string | null;
   bio: string | null;
+  github_login?: string | null;
 };
 
 export async function ensureProfile(user: User): Promise<AppProfile> {
@@ -24,7 +25,30 @@ export async function ensureProfile(user: User): Promise<AppProfile> {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (existing) return existing as AppProfile;
+  if (existing) {
+    const p = existing as AppProfile;
+    // Heal missing avatars / github login for OAuth users
+    if (!p.avatar_url || !p.github_login) {
+      const meta = user.user_metadata || {};
+      const handle = String(
+        p.handle ||
+          meta.user_name ||
+          meta.preferred_username ||
+          user.email?.split("@")[0] ||
+          `dev_${user.id.slice(0, 8)}`
+      ).toLowerCase();
+      const patch = {
+        github_login: p.github_login || handle,
+        avatar_url:
+          p.avatar_url ||
+          meta.avatar_url ||
+          `https://github.com/${handle}.png?size=160`,
+      };
+      await admin.from("profiles").update(patch).eq("id", user.id);
+      return { ...p, ...patch };
+    }
+    return p;
+  }
 
   const meta = user.user_metadata || {};
   const handle = String(
@@ -37,7 +61,9 @@ export async function ensureProfile(user: User): Promise<AppProfile> {
   await admin.from("profiles").upsert({
     id: user.id,
     handle,
-    avatar_url: meta.avatar_url,
+    github_login: handle,
+    avatar_url:
+      meta.avatar_url || `https://github.com/${handle}.png?size=160`,
     display_name: meta.full_name || meta.name || handle,
     github_id: meta.provider_id || meta.sub || null,
   });
