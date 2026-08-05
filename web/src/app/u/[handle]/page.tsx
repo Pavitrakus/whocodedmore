@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { LanguageBars } from "@/components/LanguageBars";
 import { ShareActions } from "@/components/ShareActions";
 import { GitHubStarButton } from "@/components/GitHubStarButton";
@@ -15,13 +16,30 @@ export async function generateMetadata({
   params,
 }: {
   params: Promise<{ handle: string }>;
-}) {
+}): Promise<Metadata> {
   const { handle } = await params;
   const data = await getProfileByHandle(handle);
   if (!data) return { title: "Not found" };
+
+  const tokens = Number(data.profile.ai_tokens) || 0;
+  const title = `@${data.profile.handle}`;
+  const description = `${formatLines(data.profile.total_lines)} lines · rank #${data.rank}${
+    tokens > 0 ? ` · ${formatCompact(tokens)} tokens` : ""
+  }. Track tokens, water, and code on whocodedmore.`;
+
   return {
-    title: `@${data.profile.handle}`,
-    description: `${formatLines(data.profile.total_lines)} lines of code · rank #${data.rank}`,
+    title,
+    description,
+    openGraph: {
+      title: `${title} · whocodedmore`,
+      description,
+      url: `https://whocodedmore.com/u/${data.profile.handle}`,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} · whocodedmore`,
+      description,
+    },
   };
 }
 

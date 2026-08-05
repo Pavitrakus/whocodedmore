@@ -1,18 +1,25 @@
 "use client";
 
+import { useState } from "react";
+
 export function ShareActions({ handle }: { handle: string }) {
+  const [copied, setCopied] = useState(false);
   const path = `/u/${handle}`;
+  const abs = `https://whocodedmore.com${path}`;
+  const card = `/api/card?handle=${encodeURIComponent(handle)}&format=wide`;
 
   function absoluteUrl() {
     if (typeof window !== "undefined") {
       return `${window.location.origin}${path}`;
     }
-    return `https://whocodedmore.com${path}`;
+    return abs;
   }
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(absoluteUrl());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
     } catch {
       /* ignore */
     }
@@ -21,26 +28,26 @@ export function ShareActions({ handle }: { handle: string }) {
   return (
     <div className="flex flex-wrap gap-3">
       <a
-        href={`/api/card?handle=${encodeURIComponent(handle)}&format=wide`}
-        download={`whocodedmore-${handle}.svg`}
-        className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-white/90"
+        href={card}
+        download={`whocodedmore-${handle}.png`}
+        className="btn-white !h-10 !px-4 !text-[13px]"
       >
         Download share card
       </a>
       <button
         type="button"
         onClick={copyLink}
-        className="rounded-md border border-white/15 px-4 py-2 text-sm text-white transition hover:border-[var(--mint)]/50"
+        className="btn-outline !h-10 !px-4 !text-[13px]"
       >
-        Copy profile link
+        {copied ? "Copied" : "Copy profile link"}
       </button>
       <a
         href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-          `Check my lines on whocodedmore → https://whocodedmore.com/u/${handle}`
+          `@${handle} on whocodedmore · tokens, water, and lines of code\n${abs}`
         )}`}
         target="_blank"
         rel="noreferrer"
-        className="rounded-md border border-white/15 px-4 py-2 text-sm text-[var(--muted)] transition hover:text-white"
+        className="btn-outline !h-10 !px-4 !text-[13px] text-[var(--muted)]"
       >
         Share on X
       </a>
