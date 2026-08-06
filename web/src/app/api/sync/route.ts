@@ -10,9 +10,10 @@ import type { Languages, SyncResponse } from "@/lib/types";
 import { topLanguageShare } from "@/lib/types";
 
 const MAX_LINES = 25_000_000;
-const MAX_TOKENS = 5_000_000_000;
-const MAX_COST = 5_000_000;
-const MAX_WATER_L = 50_000;
+/** Lifetime token ceiling — reject (never clamp) above this. */
+const MAX_TOKENS = 500_000_000;
+const MAX_COST = 50_000;
+const MAX_WATER_L = 5_000;
 
 export async function POST(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -38,6 +39,24 @@ export async function POST(request: Request) {
 
   if (userError || !user) {
     return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  // Hard gate from JWT metadata — never soft-fail past a known ban.
+  const { rejectIfBannedUser } = await import("@/lib/ban-gate");
+  const blocked = rejectIfBannedUser(user);
+  if (blocked) return blocked;
+
+  const { ensureProfile } = await import("@/lib/profile");
+  const { getActiveBan } = await import("@/lib/bans");
+  try {
+    const profile = await ensureProfile(user);
+    const ban = getActiveBan(profile);
+    if (ban) {
+      const { banJson } = await import("@/lib/ban-gate");
+      return banJson(ban);
+    }
+  } catch {
+    /* profile bootstrap soft-fail — JWT-level ban already checked above */
   }
 
   let body: {
@@ -190,28 +209,53 @@ export async function POST(request: Request) {
   }
 
   const commit_count = Math.max(0, Math.floor(body.commit_count || 0));
-  const ai_tokens = Math.min(
-    MAX_TOKENS,
-    Math.max(0, Math.floor(Number(body.ai_tokens) || 0))
-  );
-  const ai_estimated_cost = Math.min(
-    MAX_COST,
-    Math.max(0, Number(body.ai_estimated_cost) || 0)
-  );
-  const water_liters = Math.min(
-    MAX_WATER_L,
-    Math.max(0, Number(body.water_liters) || 0)
-  );
+  const ai_tokens = Math.max(0, Math.floor(Number(body.ai_tokens) || 0));
+  const ai_estimated_cost = Math.max(0, Number(body.ai_estimated_cost) || 0);
+  const water_liters = Math.max(0, Number(body.water_liters) || 0);
+
+  if (ai_tokens > MAX_TOKENS) {
+    return NextResponse.json(
+      { error: "ai_tokens exceeds authenticity cap" },
+      { status: 400 }
+    );
+  }
+  if (ai_estimated_cost > MAX_COST) {
+    return NextResponse.json(
+      { error: "ai_estimated_cost exceeds authenticity cap" },
+      { status: 400 }
+    );
+  }
+  if (water_liters > MAX_WATER_L) {
+    return NextResponse.json(
+      { error: "water_liters exceeds authenticity cap" },
+      { status: 400 }
+    );
+  }
+
   const top_language = pickTopLanguage(languages);
 
   const ai_sources = sanitizeSources(body.scan?.ai_sources);
   const ai_daily = sanitizeDaily(body.ai_daily);
   const sourceTokenSum = ai_sources.reduce((a, s) => a + s.tokens, 0);
-  // Breakdown must agree with the headline number, otherwise drop it as unverified
-  const verifiedSources =
-    ai_tokens > 0 && Math.abs(sourceTokenSum - ai_tokens) > ai_tokens * 0.02
-      ? []
-      : ai_sources;
+
+  // Never accept a headline token/$ number without a matching breakdown.
+  // (Old bug: mismatched sources were dropped while forged totals were kept.)
+  if (ai_tokens > 0) {
+    if (ai_sources.length === 0) {
+      return NextResponse.json(
+        { error: "ai_sources breakdown required when reporting tokens" },
+        { status: 400 }
+      );
+    }
+    if (Math.abs(sourceTokenSum - ai_tokens) > Math.max(1000, ai_tokens * 0.02)) {
+      return NextResponse.json(
+        { error: "ai_sources totals do not match ai_tokens" },
+        { status: 400 }
+      );
+    }
+  }
+
+  const verifiedSources = ai_sources;
 
   const admin = createAdminClient();
 
@@ -229,6 +273,20 @@ export async function POST(request: Request) {
         {
           error:
             "Sudden line spike blocked. Re-scan a real project folder, or contact support if this is legitimate.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Soft anti-fraud: refuse absurd overnight token explosions
+  if (existing && Number(existing.ai_tokens) > 100_000) {
+    const prevT = Number(existing.ai_tokens) || 0;
+    if (ai_tokens > prevT * 20 && ai_tokens - prevT > 50_000_000) {
+      return NextResponse.json(
+        {
+          error:
+            "Sudden token spike blocked. Re-run a fresh local scan, or contact support if this is legitimate.",
         },
         { status: 400 }
       );

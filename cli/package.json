@@ -1,6 +1,6 @@
 {
   "name": "whocodedmore",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "description": "Authentic git LOC + AI tokens/cost/water from every major coding CLI — including real Cursor dashboard usage. One command, three bars.",
   "type": "module",
   "bin": {
@@ -29,10 +29,11 @@
   "author": "Pavitrakus",
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "boxen": "^8.0.1",
+    "ccusage": "^20.0.19",
     "chalk": "^5.4.1",
     "commander": "^13.1.0",
     "open": "^10.1.0",

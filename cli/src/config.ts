@@ -6,11 +6,20 @@ export type Credentials = {
   access_token: string;
   refresh_token?: string;
   handle?: string;
+  /** Optional GitHub PAT / provider token for repo language counts. */
+  github_token?: string;
 };
 
 const DIR = path.join(os.homedir(), ".whocodedmore");
 const FILE = path.join(DIR, "credentials.json");
 const CONFIG = path.join(DIR, "config.json");
+
+/** Config/cache dir for usage readers (native parse cache, LiteLLM prices). */
+export function defaultConfigDir(): string {
+  const override = process.env.WHOCODEDMORE_CONFIG_DIR?.trim();
+  if (override) return override;
+  return DIR;
+}
 
 /** Production API — overridden by WHOCODEDMORE_API or local config */
 export const DEFAULT_API =

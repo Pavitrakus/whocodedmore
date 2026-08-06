@@ -22,5 +22,6 @@ export function formatLiters(liters: number): string {
   if (liters <= 0) return "-";
   if (liters < 1) return `${Math.round(liters * 1000)} ml`;
   if (liters < 1000) return `${liters.toFixed(1)} L`;
-  return `${(liters / 1000).toFixed(2)} kL`;
+  if (liters < 1_000_000) return `${(liters / 1000).toFixed(2)} kL`;
+  return `${(liters / 1_000_000).toFixed(2)} ML`;
 }

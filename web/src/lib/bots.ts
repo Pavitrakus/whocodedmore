@@ -37,7 +37,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 1_354_200,
     baseTokens: 52_400_000,
     baseCost: 648,
-    baseStreak: 18,
+    baseStreak: 1,
     pace: 1.2,
     sources: [
       {
@@ -70,7 +70,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 1_218_600,
     baseTokens: 38_900_000,
     baseCost: 472,
-    baseStreak: 22,
+    baseStreak: 2,
     pace: 1.1,
     sources: [
       {
@@ -103,7 +103,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 1_142_900,
     baseTokens: 44_200_000,
     baseCost: 510,
-    baseStreak: 14,
+    baseStreak: 1,
     pace: 1.25,
     sources: [
       {
@@ -136,7 +136,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 998_300,
     baseTokens: 27_600_000,
     baseCost: 312,
-    baseStreak: 11,
+    baseStreak: 2,
     pace: 0.95,
     sources: [
       {
@@ -166,7 +166,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 1_068_700,
     baseTokens: 31_400_000,
     baseCost: 358,
-    baseStreak: 16,
+    baseStreak: 1,
     pace: 1.0,
     sources: [
       {
@@ -196,7 +196,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 924_100,
     baseTokens: 19_800_000,
     baseCost: 224,
-    baseStreak: 27,
+    baseStreak: 2,
     pace: 0.85,
     sources: [
       {
@@ -226,7 +226,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 1_180_400,
     baseTokens: 41_200_000,
     baseCost: 486,
-    baseStreak: 9,
+    baseStreak: 1,
     pace: 1.15,
     sources: [
       {
@@ -259,7 +259,7 @@ export const BOTS: BotPersona[] = [
     baseLines: 812_600,
     baseTokens: 16_400_000,
     baseCost: 178,
-    baseStreak: 7,
+    baseStreak: 1,
     pace: 0.8,
     sources: [
       {
@@ -307,6 +307,16 @@ export function utcDayKey(d = new Date()): string {
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/** Board went live ~2026-08-04 — streaks must not exceed real calendar age. */
+export const BOARD_LAUNCH_UTC = Date.UTC(2026, 7, 4); // Aug 4, 2026
+/** Hard cap while the product is days old (not fake 40d habits). */
+export const BOT_STREAK_MAX = 2;
+
+export function daysSinceBoardLaunch(d = new Date()): number {
+  const now = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return Math.max(0, Math.floor((now - BOARD_LAUNCH_UTC) / 86_400_000));
 }
 
 export function daysSinceEpoch(d = new Date()): number {
@@ -382,9 +392,18 @@ export function snapshotBot(bot: BotPersona, when = new Date()): BotSnapshot {
   const waterLiters = Math.round(litersFromTokens(aiTokens) * 1000) / 1000;
   const dayWater = Math.round(litersFromTokens(dailyTokens) * 1000) / 1000;
 
-  const streakBump = Math.floor(hash01(`${bot.handle}:streak:${day}`) * 3);
-  const streakCurrent = Math.min(90, bot.baseStreak + (age % 17) + streakBump);
-  const streakBest = Math.max(bot.baseStreak + 12, streakCurrent);
+  // Streaks ≤ days the board has existed (capped at BOT_STREAK_MAX).
+  const boardAge = daysSinceBoardLaunch(when);
+  const maxPossible = Math.min(BOT_STREAK_MAX, boardAge + 1);
+  const streakRoll = hash01(`${bot.handle}:streak:${day}`);
+  // ~30% took a day off → shorter streak; rest sit at the max the board allows.
+  const streakCurrent =
+    maxPossible <= 1
+      ? 1
+      : streakRoll < 0.3
+        ? Math.max(1, maxPossible - 1)
+        : maxPossible;
+  const streakBest = Math.min(BOT_STREAK_MAX, Math.max(streakCurrent, maxPossible));
 
   const scale = Object.values(bot.languages).reduce((a, b) => a + b, 0) || 1;
   const languages: Languages = {};

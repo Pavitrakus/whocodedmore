@@ -16,6 +16,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { rejectIfBannedUser } = await import("@/lib/ban-gate");
+  const blocked = rejectIfBannedUser(user);
+  if (blocked) return blocked;
+
   const body = (await req.json().catch(() => ({}))) as { avatarId?: string };
   const avatarId = String(body.avatarId || "");
   const allowed = new Set<string>([

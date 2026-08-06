@@ -176,8 +176,94 @@ code,
   animation: marquee 42s linear infinite;
 }
 
+/* —— CLI auth page —— */
+@keyframes cli-haze {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate3d(2%, -1.5%, 0) scale(1.05);
+    opacity: 1;
+  }
+}
+.cli-auth-haze {
+  animation: cli-haze 14s ease-in-out infinite;
+}
+.cli-auth-haze-delay {
+  animation: cli-haze 18s ease-in-out infinite reverse;
+}
+
+@keyframes cli-mark-breathe {
+  0%,
+  100% {
+    opacity: 0.07;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.12;
+    transform: translate(-50%, -50%) scale(1.03);
+  }
+}
+.cli-auth-mark {
+  animation: cli-mark-breathe 9s ease-in-out infinite;
+}
+
+@keyframes cli-char-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+.cli-code-char {
+  animation: cli-char-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes cli-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.cli-auth-rise {
+  animation: cli-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cli-auth-rise-delay {
+  animation: cli-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+.cli-auth-rise-late {
+  animation: cli-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
+
+.cli-code-hit:active .cli-code-char {
+  transform: scale(0.98);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track {
+  .marquee-track,
+  .cli-auth-haze,
+  .cli-auth-haze-delay,
+  .cli-auth-mark {
     animation: none;
+  }
+  .cli-code-char,
+  .cli-auth-rise,
+  .cli-auth-rise-delay,
+  .cli-auth-rise-late {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
   }
 }

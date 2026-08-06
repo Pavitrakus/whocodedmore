@@ -1,4 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getActiveBan, withBanOverlay } from "@/lib/bans";
+import { redactBannedProfile } from "@/lib/ban-gate";
 import type {
   BoardImpact,
   Languages,
@@ -27,6 +29,9 @@ function periodStart(period: BoardPeriod): string | null {
 export async function getBoardImpact(): Promise<BoardImpact> {
   const admin = createAdminClient();
   let rows: {
+    handle?: string;
+    banned_until?: string | null;
+    ban_reason?: string | null;
     ai_tokens?: number;
     ai_estimated_cost?: number;
     water_liters?: number;
@@ -34,13 +39,13 @@ export async function getBoardImpact(): Promise<BoardImpact> {
 
   const first = await admin
     .from("profiles")
-    .select("ai_tokens, ai_estimated_cost, water_liters")
+    .select("handle, banned_until, ban_reason, ai_tokens, ai_estimated_cost, water_liters")
     .eq("is_public", true);
 
   if (first.error) {
     const retry = await admin
       .from("profiles")
-      .select("ai_tokens, ai_estimated_cost")
+      .select("handle, ai_tokens, ai_estimated_cost")
       .eq("is_public", true);
     rows = retry.data || [];
   } else {
@@ -51,6 +56,17 @@ export async function getBoardImpact(): Promise<BoardImpact> {
   let totalSpend = 0;
   let totalWater = 0;
   for (const row of rows) {
+    if (
+      getActiveBan(
+        withBanOverlay({
+          handle: String(row.handle || ""),
+          banned_until: row.banned_until,
+          ban_reason: row.ban_reason,
+        })
+      )
+    ) {
+      continue;
+    }
     const tokens = Number(row.ai_tokens) || 0;
     totalTokens += tokens;
     totalSpend += Number(row.ai_estimated_cost) || 0;
@@ -132,14 +148,17 @@ export async function getLeaderboard(
       });
 
       const entries: LeaderboardEntry[] = rows.slice(0, 200).map((p, i) => ({
-        ...p,
-        rank: i + 1,
+        ...redactBannedProfile(withBanOverlay(p)),
+        rank: getActiveBan(withBanOverlay(p)) ? 0 : i + 1,
       }));
 
       return {
         entries,
         totalDevs: entries.length,
-        totalLines: entries.reduce((s, p) => s + (p.total_lines || 0), 0),
+        totalLines: entries.reduce(
+          (s, p) => s + (getActiveBan(p) ? 0 : p.total_lines || 0),
+          0
+        ),
       };
     }
     // Fall through to all-time if ai_daily missing / empty.
@@ -197,15 +216,19 @@ export async function getLeaderboard(
     .eq("is_public", true)
     .gt("total_lines", 0);
 
-  const totalLines = ((data ?? []) as Profile[]).reduce(
-    (s, p) => s + (p.total_lines || 0),
-    0
-  );
+  const totalLines = ((data ?? []) as Profile[]).reduce((s, p) => {
+    if (getActiveBan(withBanOverlay(p))) return s;
+    return s + (p.total_lines || 0);
+  }, 0);
 
-  const entries: LeaderboardEntry[] = rows.map((p, i) => ({
-    ...p,
-    rank: i + 1,
-  }));
+  const entries: LeaderboardEntry[] = rows.map((p, i) => {
+    const overlaid = withBanOverlay(p);
+    const banned = Boolean(getActiveBan(overlaid));
+    return {
+      ...redactBannedProfile(overlaid),
+      rank: banned ? 0 : i + 1,
+    };
+  });
 
   return { entries, totalDevs: count ?? entries.length, totalLines };
 }
@@ -244,16 +267,19 @@ export async function getProfileByHandle(handle: string) {
   if (error) throw error;
   if (!data) return null;
 
-  const profile = data as Profile;
-  const rank = await getRank(profile.id, profile.total_lines);
+  const profile = redactBannedProfile(withBanOverlay(data as Profile));
+  const ban = getActiveBan(profile);
+  const rank = ban ? 0 : await getRank(profile.id, Number(data.total_lines) || 0);
   const { count } = await admin
     .from("profiles")
     .select("*", { count: "exact", head: true })
     .eq("is_public", true)
     .gt("total_lines", 0);
 
-  const neighbors = await getNeighbors(profile.total_lines, profile.id);
-  const daily = await getProfileDaily(profile.id);
+  const neighbors = ban
+    ? { above: null, below: null }
+    : await getNeighbors(Number(data.total_lines) || 0, profile.id);
+  const daily = ban ? [] : await getProfileDaily(profile.id);
 
   return {
     profile,
@@ -261,8 +287,11 @@ export async function getProfileByHandle(handle: string) {
     totalDevs: count ?? 0,
     above: neighbors.above,
     below: neighbors.below,
-    topShare: topLanguageShare(profile.languages, profile.top_language),
+    topShare: ban
+      ? 0
+      : topLanguageShare(profile.languages, profile.top_language),
     daily,
+    ban,
   };
 }
 

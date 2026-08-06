@@ -13,6 +13,7 @@ import {
 } from "@/lib/types";
 import { formatLiters, litersFromTokens } from "@/lib/site";
 import { waterQuip } from "@/lib/water-quips";
+import { boardBanLabel, getActiveBan } from "@/lib/bans";
 
 const LANGS = [
   "All",
@@ -268,6 +269,39 @@ export function LeaderboardTable({
           </thead>
           <tbody>
             {entries.map((e) => {
+              const ban = getActiveBan(e);
+              if (ban) {
+                return (
+                  <tr
+                    key={e.id}
+                    className="border-b border-[var(--line)] bg-red-500/[0.03]"
+                  >
+                    <td className="sticky left-0 z-[1] bg-[#0a0505] px-2.5 py-2.5 font-mono text-[var(--muted)] sm:static sm:bg-transparent sm:px-3 sm:py-3 md:px-4">
+                      —
+                    </td>
+                    <td className="sticky left-8 z-[1] min-w-[9.5rem] bg-[#0a0505] px-2.5 py-2.5 sm:static sm:min-w-0 sm:bg-transparent sm:px-3 sm:py-3 md:px-4">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Avatar src={e.avatar_url} handle={e.handle} size={28} />
+                        <div className="min-w-0">
+                          <span className="max-w-[7rem] truncate text-[13px] font-medium text-white/70 sm:max-w-none sm:text-sm">
+                            @{e.handle}
+                          </span>
+                          <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-red-400/90 sm:text-[11px]">
+                            {boardBanLabel(ban)}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td
+                      colSpan={7}
+                      className="px-2.5 py-2.5 text-[12px] text-red-400/80 sm:px-3 sm:py-3 md:px-4 md:text-[13px]"
+                    >
+                      Banned for 7 days due to suspicious activity — stats
+                      hidden
+                    </td>
+                  </tr>
+                );
+              }
               const tokens = Number(e.ai_tokens) || 0;
               const cost = Number(e.ai_estimated_cost) || 0;
               const water =

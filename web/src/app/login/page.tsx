@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Mark } from "@/components/Mark";
 import { SignInPanel } from "@/components/SignInPanel";
 import { createClient } from "@/lib/supabase/server";
+import { ensureProfile } from "@/lib/profile";
+import { getActiveBan } from "@/lib/require-ban";
 
 export const metadata = { title: "Get started" };
 
@@ -11,7 +13,15 @@ export default async function LoginPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) redirect("/app");
+  if (user) {
+    try {
+      const profile = await ensureProfile(user);
+      if (getActiveBan(profile)) redirect("/banned");
+    } catch {
+      /* continue to /app */
+    }
+    redirect("/app");
+  }
 
   return (
     <main className="relative flex min-h-[calc(100dvh-3rem)] w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden px-4 py-12 sm:min-h-[calc(100dvh-3.5rem)] sm:px-5 sm:py-16">

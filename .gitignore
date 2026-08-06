@@ -37,6 +37,8 @@ next-env.d.ts
 
 # Local scratch / private assets
 IMAGES EXAMPLE/
+_ref/
+supabase/.temp/
 scripts/probe-*.cjs
 scripts/verify-sync.cjs
 scripts/dbg-*.cjs

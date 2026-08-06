@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SiteChrome } from "@/components/SiteChrome";
 import { SITE_URL } from "@/lib/site";
+import { isHandleManuallyBanned } from "@/lib/bans";
 import "./globals.css";
 
 const sans = IBM_Plex_Sans({
@@ -48,6 +49,10 @@ export const metadata: Metadata = {
     description:
       "Track tokens burned, water used, and lines of code. Climb the leaderboard.",
   },
+  icons: {
+    icon: [{ url: "/icon.png", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png" }],
+  },
 };
 
 export default async function RootLayout({
@@ -84,6 +89,8 @@ export default async function RootLayout({
     }
   }
 
+  const banLock = Boolean(handle && isHandleManuallyBanned(handle));
+
   return (
     <html
       lang="en"
@@ -91,10 +98,11 @@ export default async function RootLayout({
     >
       <body className="flex min-h-dvh flex-col overflow-x-hidden">
         <SiteChrome
-          handle={handle}
-          avatarUrl={avatarUrl}
-          signedIn={Boolean(user)}
-          hideFooter={Boolean(user)}
+          handle={banLock ? null : handle}
+          avatarUrl={banLock ? null : avatarUrl}
+          signedIn={Boolean(user) && !banLock}
+          hideFooter={Boolean(user) || banLock}
+          hideNav={banLock}
         >
           {children}
         </SiteChrome>

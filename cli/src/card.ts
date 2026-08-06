@@ -18,7 +18,20 @@ export type CardData = {
 };
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-US").format(n);
+  const v = Number(n) || 0;
+  if (!Number.isFinite(v) || v === 0) return "0";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const trim = (x: number) => {
+    const s = x >= 100 ? x.toFixed(0) : x.toFixed(1);
+    return s.replace(/\.0$/, "");
+  };
+  if (abs >= 1_000_000_000_000)
+    return `${sign}${trim(abs / 1_000_000_000_000)}T`;
+  if (abs >= 1_000_000_000) return `${sign}${trim(abs / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}${trim(abs / 1_000)}K`;
+  return sign + new Intl.NumberFormat("en-US").format(Math.round(abs));
 }
 
 function padLabel(label: string, width = 20) {
@@ -29,7 +42,8 @@ function fmtWater(liters: number) {
   if (!liters || liters <= 0) return "-";
   if (liters < 1) return `${Math.round(liters * 1000)} ml`;
   if (liters < 1000) return `${liters.toFixed(2)} L`;
-  return `${(liters / 1000).toFixed(2)} kL`;
+  if (liters < 1_000_000) return `${(liters / 1000).toFixed(2)} kL`;
+  return `${(liters / 1_000_000).toFixed(2)} ML`;
 }
 
 export function printCard(data: CardData) {

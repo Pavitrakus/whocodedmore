@@ -56,7 +56,7 @@ export default async function LandingPage() {
       <div className="relative z-10 mx-auto grid w-full min-w-0 max-w-6xl flex-1 items-center gap-8 px-4 py-8 sm:gap-10 sm:px-5 sm:py-12 md:grid-cols-2 md:gap-14 md:px-8 md:py-16">
         <div className="rise min-w-0">
           <div className="mb-5 flex items-center gap-2.5 sm:mb-6">
-            <Mark className="h-7 w-7 shrink-0" />
+            <Mark className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
             <span className="text-[15px] font-medium tracking-tight text-white">
               whocodedmore
             </span>

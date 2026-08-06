@@ -49,7 +49,7 @@ export function Nav({
           className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2"
           onClick={() => setProgress(true)}
         >
-          <Mark className="h-5 w-5 shrink-0" />
+          <Mark className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
           <span className="truncate text-[13px] font-medium tracking-tight text-white sm:text-[14px]">
             whocodedmore
           </span>
@@ -96,7 +96,7 @@ export function Nav({
                   avatarUrl ||
                   (handle
                     ? `https://avatars.githubusercontent.com/${handle}`
-                    : "/mark.svg")
+                    : "/logo-mark.png")
                 }
                 alt=""
                 className="h-full w-full object-cover"

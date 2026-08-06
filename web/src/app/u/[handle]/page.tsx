@@ -27,6 +27,14 @@ export async function generateMetadata({
   const data = await getProfileByHandle(handle);
   if (!data) return { title: "Not found" };
 
+  if (data.ban) {
+    return {
+      title: `@${data.profile.handle} · banned`,
+      description: data.ban.reason,
+      robots: { index: false, follow: false },
+    };
+  }
+
   const tokens = Number(data.profile.ai_tokens) || 0;
   const title = `@${data.profile.handle}`;
   const description = `${formatLines(data.profile.total_lines)} lines · rank #${data.rank}${
@@ -58,7 +66,32 @@ export default async function ProfilePage({
   const data = await getProfileByHandle(handle);
   if (!data) notFound();
 
-  const { profile, rank, totalDevs, above, below, topShare, daily } = data;
+  const { profile, rank, totalDevs, above, below, topShare, daily, ban } = data;
+
+  if (ban) {
+    return (
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-20 text-center">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-red-400/80">
+          account suspended
+        </p>
+        <h1 className="mt-3 text-3xl font-semibold text-white">
+          @{profile.handle}
+        </h1>
+        <p className="mt-4 text-[15px] leading-relaxed text-[var(--muted)]">
+          {ban.reason}
+        </p>
+        <p className="mt-6 text-[12px] text-red-400/80">
+          Stats hidden · banned for suspicious activity
+        </p>
+        <Link
+          href="/app"
+          className="mt-10 text-[13px] text-[var(--muted)] hover:text-white"
+        >
+          ← back to board
+        </Link>
+      </main>
+    );
+  }
 
   const tokens = Number(profile.ai_tokens) || 0;
   const spend = Number(profile.ai_estimated_cost) || 0;

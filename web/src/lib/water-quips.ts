@@ -29,7 +29,14 @@ function hash01(input: string): number {
 
 export function niceNum(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "0";
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000_000_000) {
+    const x = n / 1_000_000_000;
+    return `${x >= 10 ? x.toFixed(1) : x.toFixed(2)}`.replace(/\.?0+$/, "") + "B";
+  }
+  if (n >= 1_000_000) {
+    const x = n / 1_000_000;
+    return `${x >= 10 ? x.toFixed(1) : x.toFixed(1)}`.replace(/\.0$/, "") + "M";
+  }
   if (n >= 10_000) return `${Math.round(n / 1000)}K`;
   if (n >= 100) return Math.round(n).toLocaleString("en-US");
   if (n >= 10) return n.toFixed(0);

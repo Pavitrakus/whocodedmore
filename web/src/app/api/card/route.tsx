@@ -1,7 +1,13 @@
 import { ImageResponse } from "next/og";
 import { getProfileByHandle } from "@/lib/leaderboard";
 import { litersFromTokens } from "@/lib/site";
-import { fmtCompact, fmtLitersOg, OG, OG_SIZE } from "@/lib/og-theme";
+import {
+  fmtCompact,
+  fmtLitersOg,
+  logoDataUrl,
+  OG,
+  OG_SIZE,
+} from "@/lib/og-theme";
 
 /** Downloadable / embeddable profile share card (PNG). */
 export async function GET(request: Request) {
@@ -104,11 +110,23 @@ export async function GET(request: Request) {
               <div
                 style={{
                   display: "flex",
+                  alignItems: "center",
+                  gap: 8,
                   fontSize: 16,
                   color: OG.muted,
                   fontFamily: "ui-monospace, monospace",
                 }}
               >
+                {logoDataUrl() ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoDataUrl()}
+                    width={20}
+                    height={20}
+                    alt=""
+                    style={{ objectFit: "contain" }}
+                  />
+                ) : null}
                 whocodedmore
               </div>
               <div

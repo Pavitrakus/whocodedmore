@@ -1,6 +1,12 @@
 import { ImageResponse } from "next/og";
 import { getBoardImpact, getLeaderboard } from "@/lib/leaderboard";
-import { fmtCompact, fmtLitersOg, OG, OG_SIZE } from "@/lib/og-theme";
+import {
+  fmtCompact,
+  fmtLitersOg,
+  logoDataUrl,
+  OG,
+  OG_SIZE,
+} from "@/lib/og-theme";
 
 export const runtime = "nodejs";
 export const alt =
@@ -37,6 +43,7 @@ export default async function OpenGraphImage() {
   }
 
   const fontData = await loadFont();
+  const logo = logoDataUrl();
   const linesText =
     lines > 0
       ? `${fmtCompact(lines)} lines of code written so far`
@@ -58,28 +65,39 @@ export default async function OpenGraphImage() {
           background: "#050505",
           color: "#f5f5f5",
           fontFamily: fontData ? "IBM Plex Sans" : "sans-serif",
-          padding: "72px 80px",
+          padding: "64px 72px",
         }}
       >
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
+            gap: 16,
             fontSize: 22,
             color: "#8b8b8b",
             letterSpacing: 0.5,
           }}
         >
-          <div
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 999,
-              background: OG.mint,
-              display: "flex",
-            }}
-          />
+          {logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logo}
+              width={56}
+              height={56}
+              alt=""
+              style={{ objectFit: "contain" }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 999,
+                background: OG.mint,
+                display: "flex",
+              }}
+            />
+          )}
           whocodedmore
         </div>
 

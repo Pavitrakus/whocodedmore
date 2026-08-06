@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getActiveBan } from "@/lib/bans";
+import { banJson } from "@/lib/ban-gate";
 
 export async function POST(request: Request) {
   let body: { code?: string };
@@ -30,16 +32,45 @@ export async function POST(request: Request) {
     );
   }
 
+  let profile: {
+    handle?: string | null;
+    banned_until?: string | null;
+    ban_reason?: string | null;
+  } | null = null;
+
+  const withBanCols = await admin
+    .from("profiles")
+    .select("handle, banned_until, ban_reason")
+    .eq("id", data.user_id)
+    .maybeSingle();
+
+  if (withBanCols.error) {
+    const fallback = await admin
+      .from("profiles")
+      .select("handle")
+      .eq("id", data.user_id)
+      .maybeSingle();
+    profile = fallback.data;
+  } else {
+    profile = withBanCols.data;
+  }
+
+  const handle = String(profile?.handle || "").toLowerCase();
+  const ban = handle
+    ? getActiveBan({
+        handle,
+        banned_until: profile?.banned_until,
+        ban_reason: profile?.ban_reason,
+      })
+    : null;
+
+  // Always burn the one-time code.
   await admin
     .from("cli_auth_codes")
     .update({ used_at: new Date().toISOString() })
     .eq("code", code);
 
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("handle")
-    .eq("id", data.user_id)
-    .maybeSingle();
+  if (ban) return banJson(ban);
 
   return NextResponse.json({
     access_token: data.access_token,

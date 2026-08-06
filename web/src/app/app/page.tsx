@@ -40,6 +40,7 @@ export default async function AppBoardPage({
   if (!user) redirect("/login");
 
   const profile = await ensureProfile(user);
+  // Ban check already in /app/layout — keep page lean
   if (!profile.onboarded_at) redirect("/app/onboarding");
 
   const admin = createAdminClient();

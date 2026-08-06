@@ -27,6 +27,8 @@ export type Profile = {
   scan_skipped?: number;
   scan_integrity?: string | null;
   onboarded_at?: string | null;
+  banned_until?: string | null;
+  ban_reason?: string | null;
 };
 
 export type LeaderboardEntry = Profile & {
@@ -61,10 +63,22 @@ export function formatLines(n: number): string {
   return new Intl.NumberFormat("en-US").format(n);
 }
 
+/** Compact: 1.2K → 3.5M → 1.1B → 2.0T (never stuck on huge M like 3457.8M). */
 export function formatCompact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return formatLines(n);
+  const v = Number(n) || 0;
+  if (!Number.isFinite(v) || v === 0) return "0";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const trim = (x: number) => {
+    const s = x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(1);
+    return s.replace(/\.0$/, "");
+  };
+  if (abs >= 1_000_000_000_000)
+    return `${sign}${trim(abs / 1_000_000_000_000)}T`;
+  if (abs >= 1_000_000_000) return `${sign}${trim(abs / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}${trim(abs / 1_000)}K`;
+  return sign + formatLines(Math.round(abs));
 }
 
 export function topLanguageShare(languages: Languages, top: string | null): number {

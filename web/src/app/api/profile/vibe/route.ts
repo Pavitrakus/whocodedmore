@@ -12,6 +12,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { rejectIfBannedUser } = await import("@/lib/ban-gate");
+  const blocked = rejectIfBannedUser(user);
+  if (blocked) return blocked;
+
   const body = (await req.json().catch(() => ({}))) as { vibe?: string | null };
   const vibe = body.vibe;
   if (vibe !== null && vibe !== undefined && vibe !== "") {

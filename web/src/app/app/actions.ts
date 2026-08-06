@@ -3,13 +3,20 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { banFromUser } from "@/lib/ban-gate";
 
-export async function completeOnboarding(formData: FormData) {
+async function requireUserNotBanned() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  if (banFromUser(user)) redirect("/banned");
+  return user;
+}
+
+export async function completeOnboarding(formData: FormData) {
+  const user = await requireUserNotBanned();
 
   const bio = String(formData.get("bio") || "").slice(0, 160);
   const admin = createAdminClient();
@@ -25,11 +32,7 @@ export async function completeOnboarding(formData: FormData) {
 }
 
 export async function followUser(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUserNotBanned();
 
   const followingId = String(formData.get("following_id") || "");
   if (!followingId || followingId === user.id) return;
@@ -42,11 +45,7 @@ export async function followUser(formData: FormData) {
 }
 
 export async function unfollowUser(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUserNotBanned();
 
   const followingId = String(formData.get("following_id") || "");
   const admin = createAdminClient();
@@ -58,11 +57,7 @@ export async function unfollowUser(formData: FormData) {
 }
 
 export async function sendMessage(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUserNotBanned();
 
   const toId = String(formData.get("to_id") || "");
   const body = String(formData.get("body") || "").trim().slice(0, 2000);
@@ -77,19 +72,21 @@ export async function sendMessage(formData: FormData) {
 }
 
 export async function deleteAccount() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUserNotBanned();
 
   const admin = createAdminClient();
-  // Cascading FKs should wipe profile rows; remove auth user last
-  await admin.from("messages").delete().or(`from_id.eq.${user.id},to_id.eq.${user.id}`);
-  await admin.from("follows").delete().or(`follower_id.eq.${user.id},following_id.eq.${user.id}`);
+  await admin
+    .from("messages")
+    .delete()
+    .or(`from_id.eq.${user.id},to_id.eq.${user.id}`);
+  await admin
+    .from("follows")
+    .delete()
+    .or(`follower_id.eq.${user.id},following_id.eq.${user.id}`);
   await admin.from("syncs").delete().eq("user_id", user.id);
   await admin.from("profiles").delete().eq("id", user.id);
   await admin.auth.admin.deleteUser(user.id);
+  const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
 }

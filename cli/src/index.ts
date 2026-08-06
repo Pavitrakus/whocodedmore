@@ -12,7 +12,7 @@ import { countLines } from "./count.js";
 import { scanAiUsage } from "./ai-usage.js";
 import { printCard, printLocalPreview } from "./card.js";
 import { Bowl, printBowlLegend, COL } from "./progress.js";
-import { countGitHubLanguages, mergeLanguages } from "./github.js";
+import { countGitHubLanguages, mergeLanguages, resolveGithubToken } from "./github.js";
 import {
   loadConfig,
   loadCredentials,
@@ -27,14 +27,28 @@ const amber = chalk.hex(COL.tokens);
 const muted = chalk.hex("#A1A1AA");
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-US").format(n);
+  const v = Number(n) || 0;
+  if (!Number.isFinite(v) || v === 0) return "0";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const trim = (x: number) => {
+    const s = x >= 100 ? x.toFixed(0) : x.toFixed(1);
+    return s.replace(/\.0$/, "");
+  };
+  if (abs >= 1_000_000_000_000)
+    return `${sign}${trim(abs / 1_000_000_000_000)}T`;
+  if (abs >= 1_000_000_000) return `${sign}${trim(abs / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}${trim(abs / 1_000)}K`;
+  return sign + new Intl.NumberFormat("en-US").format(Math.round(abs));
 }
 
 function fmtWater(liters: number) {
   if (!liters || liters <= 0) return "-";
   if (liters < 1) return `${Math.round(liters * 1000)} ml`;
   if (liters < 1000) return `${liters.toFixed(2)} L`;
-  return `${(liters / 1000).toFixed(2)} kL`;
+  if (liters < 1_000_000) return `${(liters / 1000).toFixed(2)} kL`;
+  return `${(liters / 1_000_000).toFixed(2)} ML`;
 }
 
 function explainAuthError(status: number, raw: string, data: unknown): string {
@@ -243,27 +257,42 @@ async function runSync(opts: {
   if (aiFailed) {
     console.log(chalk.yellow(`  AI scan soft-fail: ${aiFailed}`));
   }
-  for (const n of ai.notes.slice(0, 3)) console.log(muted(`  ⚠ ${n}`));
-  for (const w of local.warnings.slice(0, 3)) console.log(muted(`  ⚠ ${w}`));
+  // Keep noise low: LiteLLM cache tip is fine; Antigravity is one line.
+  const quietNotes = ai.notes
+    .map((n) => n.replace(/^•\s*/, "").trim())
+    .filter((n) => n.length > 0);
+  const anti = quietNotes.find((n) => /antigravity/i.test(n));
+  const otherNotes = quietNotes
+    .filter((n) => !/antigravity/i.test(n))
+    .slice(0, 2);
+  for (const n of otherNotes) console.log(muted(`  · ${n}`));
+  if (anti) {
+    console.log(
+      muted("  · Antigravity detected — usage encrypted / uncountable")
+    );
+  }
+  for (const w of local.warnings.slice(0, 2)) console.log(muted(`  · ${w}`));
   if (ai.detected.length) {
     console.log(
       muted(
-        `  tools detected  ${ai.detected.slice(0, 12).join(" · ")}${
+        `  tools  ${ai.detected.slice(0, 12).join(" · ")}${
           ai.detected.length > 12 ? "…" : ""
         }`
       )
     );
   }
   if (local.roots.length) {
+    const short = (r: string) =>
+      r
+        .replace(process.env.USERPROFILE || "", "~")
+        .replace(process.env.HOME || "", "~");
+    const show = local.roots.slice(0, 4).map(short);
+    const extra = local.roots.length - show.length;
     console.log(
       muted(
-        `  git roots  ${local.roots
-          .map((r) =>
-            r
-              .replace(process.env.USERPROFILE || "", "~")
-              .replace(process.env.HOME || "", "~")
-          )
-          .join(" · ")}`
+        `  git roots  ${show.join(" · ")}${
+          extra > 0 ? ` · +${extra} more` : ""
+        }`
       )
     );
   }
@@ -328,29 +357,54 @@ async function runSync(opts: {
   }
 
   if (wantGithub) {
-    let handle = loadCredentials()?.handle;
-    if (!handle && !opts.dryRun && !opts.local) {
-      const creds = await ensureLogin(config.apiUrl, Boolean(opts.login));
+    let creds = loadCredentials();
+    let handle = creds?.handle;
+    if ((!handle || !creds?.access_token) && !opts.dryRun && !opts.local) {
+      creds = await ensureLogin(config.apiUrl, Boolean(opts.login));
       handle = creds.handle;
     }
     if (!handle) {
       console.log(
-        muted("  Skip GitHub - sign in first so we know your handle.")
+        muted("  Skip GitHub — sign in first so we know your handle.")
       );
     } else {
-      console.log(muted(`  GitHub API · @${handle} (no clone)…`));
+      const ghToken = resolveGithubToken(creds?.github_token);
+      if (!ghToken) {
+        console.log(
+          muted(
+            "  Tip: run `gh auth login` once (or set GITHUB_TOKEN) so GitHub isn't rate-limited to 0."
+          )
+        );
+      } else {
+        console.log(muted("  GitHub auth  token ready"));
+      }
+      console.log(
+        muted(`  GitHub API · @${handle} (public owned, no clone)…`)
+      );
       try {
-        const gh = await countGitHubLanguages(handle);
+        const gh = await countGitHubLanguages(handle, ghToken);
         languages = mergeLanguages(languages, gh.languages);
         total_lines = Object.values(languages).reduce((a, b) => a + b, 0);
         githubNote = ` · github ~${fmt(gh.total_lines)} across ${gh.repos} public repos`;
+        if (creds?.access_token) {
+          saveCredentials({
+            ...creds,
+            handle: gh.handle.toLowerCase(),
+            github_token: ghToken || creds.github_token,
+          });
+        }
         console.log(
-          `  ${mint("✔")} github ~${fmt(gh.total_lines)} estimated · ${gh.repos} repos`
+          `  ${mint("✔")} github ~${fmt(gh.total_lines)} estimated · ${gh.repos} public repos · @${gh.handle}`
         );
       } catch (e) {
         console.log(
           chalk.red(
             `  github failed: ${e instanceof Error ? e.message : "error"}`
+          )
+        );
+        console.log(
+          muted(
+            "  Fix: `gh auth login`  →  re-run  npx whocodedmore@latest --github"
           )
         );
       }
