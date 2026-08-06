@@ -10,10 +10,23 @@ import type { Languages, SyncResponse } from "@/lib/types";
 import { topLanguageShare } from "@/lib/types";
 
 const MAX_LINES = 25_000_000;
-/** Lifetime token ceiling — reject (never clamp) above this. */
-const MAX_TOKENS = 500_000_000;
-const MAX_COST = 50_000;
-const MAX_WATER_L = 5_000;
+
+function nonNegInt(n: unknown): number {
+  const v = Math.floor(Number(n) || 0);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+function nonNegMoney(n: unknown): number {
+  const v = Number(n) || 0;
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return Math.round(v * 100) / 100;
+}
+
+function nonNegLiters(n: unknown): number {
+  const v = Number(n) || 0;
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return Math.round(v * 1000) / 1000;
+}
 
 export async function POST(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -100,14 +113,8 @@ export async function POST(request: Request) {
             const mm = (m || {}) as Record<string, unknown>;
             return {
               model: String(mm.model ?? "unknown").slice(0, 80),
-              tokens: Math.min(
-                MAX_TOKENS,
-                Math.max(0, Math.floor(Number(mm.tokens) || 0))
-              ),
-              costUsd:
-                Math.round(
-                  Math.min(MAX_COST, Math.max(0, Number(mm.costUsd) || 0)) * 100
-                ) / 100,
+              tokens: nonNegInt(mm.tokens),
+              costUsd: nonNegMoney(mm.costUsd),
             };
           })
           .filter((m) => m.tokens > 0 || m.costUsd > 0);
@@ -115,20 +122,10 @@ export async function POST(request: Request) {
           typeof r.note === "string" ? r.note.slice(0, 160) : undefined;
         return {
           source: String(r.source ?? "unknown").slice(0, 40),
-          tokens: Math.min(
-            MAX_TOKENS,
-            Math.max(0, Math.floor(Number(r.tokens) || 0))
-          ),
-          costUsd:
-            Math.round(
-              Math.min(MAX_COST, Math.max(0, Number(r.costUsd) || 0)) * 100
-            ) / 100,
-          waterLiters:
-            Math.round(
-              Math.min(MAX_WATER_L, Math.max(0, Number(r.waterLiters) || 0)) *
-                1000
-            ) / 1000,
-          sessions: Math.max(0, Math.floor(Number(r.sessions) || 0)),
+          tokens: nonNegInt(r.tokens),
+          costUsd: nonNegMoney(r.costUsd),
+          waterLiters: nonNegLiters(r.waterLiters),
+          sessions: nonNegInt(r.sessions),
           basis: String(r.basis ?? "none").slice(0, 20),
           models: models.length ? models : undefined,
           note,
@@ -152,18 +149,9 @@ export async function POST(request: Request) {
       const r = (item || {}) as Record<string, unknown>;
       const date = String(r.date || "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-      const tokens = Math.min(
-        MAX_TOKENS,
-        Math.max(0, Math.floor(Number(r.tokens) || 0))
-      );
-      const costUsd =
-        Math.round(
-          Math.min(MAX_COST, Math.max(0, Number(r.costUsd) || 0)) * 100
-        ) / 100;
-      const waterLiters =
-        Math.round(
-          Math.min(MAX_WATER_L, Math.max(0, Number(r.waterLiters) || 0)) * 1000
-        ) / 1000;
+      const tokens = nonNegInt(r.tokens);
+      const costUsd = nonNegMoney(r.costUsd);
+      const waterLiters = nonNegLiters(r.waterLiters);
       if (tokens <= 0 && costUsd <= 0) continue;
       const prev = byDate.get(date) || {
         date,
@@ -171,7 +159,7 @@ export async function POST(request: Request) {
         costUsd: 0,
         waterLiters: 0,
       };
-      prev.tokens = Math.min(MAX_TOKENS, prev.tokens + tokens);
+      prev.tokens += tokens;
       prev.costUsd = Math.round((prev.costUsd + costUsd) * 100) / 100;
       prev.waterLiters =
         Math.round((prev.waterLiters + waterLiters) * 1000) / 1000;
@@ -209,28 +197,9 @@ export async function POST(request: Request) {
   }
 
   const commit_count = Math.max(0, Math.floor(body.commit_count || 0));
-  const ai_tokens = Math.max(0, Math.floor(Number(body.ai_tokens) || 0));
-  const ai_estimated_cost = Math.max(0, Number(body.ai_estimated_cost) || 0);
-  const water_liters = Math.max(0, Number(body.water_liters) || 0);
-
-  if (ai_tokens > MAX_TOKENS) {
-    return NextResponse.json(
-      { error: "ai_tokens exceeds authenticity cap" },
-      { status: 400 }
-    );
-  }
-  if (ai_estimated_cost > MAX_COST) {
-    return NextResponse.json(
-      { error: "ai_estimated_cost exceeds authenticity cap" },
-      { status: 400 }
-    );
-  }
-  if (water_liters > MAX_WATER_L) {
-    return NextResponse.json(
-      { error: "water_liters exceeds authenticity cap" },
-      { status: 400 }
-    );
-  }
+  const ai_tokens = nonNegInt(body.ai_tokens);
+  const ai_estimated_cost = nonNegMoney(body.ai_estimated_cost);
+  const water_liters = nonNegLiters(body.water_liters);
 
   const top_language = pickTopLanguage(languages);
 
@@ -273,20 +242,6 @@ export async function POST(request: Request) {
         {
           error:
             "Sudden line spike blocked. Re-scan a real project folder, or contact support if this is legitimate.",
-        },
-        { status: 400 }
-      );
-    }
-  }
-
-  // Soft anti-fraud: refuse absurd overnight token explosions
-  if (existing && Number(existing.ai_tokens) > 100_000) {
-    const prevT = Number(existing.ai_tokens) || 0;
-    if (ai_tokens > prevT * 20 && ai_tokens - prevT > 50_000_000) {
-      return NextResponse.json(
-        {
-          error:
-            "Sudden token spike blocked. Re-run a fresh local scan, or contact support if this is legitimate.",
         },
         { status: 400 }
       );
