@@ -93,15 +93,70 @@ def ease_out_back(t: float) -> float:
     return 1 + c * (t - 1) ** 3 + (c + 1) * (t - 1) ** 2
 
 
+def flood_key(im: Image.Image, thresh: int = 22) -> Image.Image:
+    """Knock out edge-connected black so photoreal stickers keep glass/fire cores."""
+    a = np.array(im.convert("RGBA"))
+    h, w = a.shape[:2]
+    mx = a[:, :, :3].max(axis=2)
+    dark = mx < thresh
+    vis = np.zeros((h, w), dtype=bool)
+    stack = []
+    for x in range(0, w, 2):
+        stack.append((0, x))
+        stack.append((h - 1, x))
+    for y in range(0, h, 2):
+        stack.append((y, 0))
+        stack.append((y, w - 1))
+    while stack:
+        y, x = stack.pop()
+        if y < 0 or y >= h or x < 0 or x >= w or vis[y, x] or not dark[y, x]:
+            continue
+        vis[y, x] = True
+        stack.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    alpha = a[:, :, 3].astype(np.float32)
+    alpha[vis] = 0
+    # feather leftover near-black that touches keyed area
+    kernel = np.ones((3, 3), dtype=np.uint8)
+    # cheap dilate
+    vis_d = vis.copy()
+    vis_d[1:, :] |= vis[:-1, :]
+    vis_d[:-1, :] |= vis[1:, :]
+    vis_d[:, 1:] |= vis[:, :-1]
+    vis_d[:, :-1] |= vis[:, 1:]
+    edge = vis_d & ~vis
+    alpha[edge] *= 0.25
+    near = (mx < thresh + 18) & (~vis)
+    alpha[near] *= np.clip((mx[near] - thresh) / 18.0, 0, 1)
+    a[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+    out = Image.fromarray(a, "RGBA")
+    bbox = out.getbbox()
+    if bbox:
+        x0, y0, x1, y1 = bbox
+        pad = 6
+        out = out.crop(
+            (max(0, x0 - pad), max(0, y0 - pad), min(out.width, x1 + pad), min(out.height, y1 + pad))
+        )
+    return out
+
+
 def load_rgba(path: Path) -> Image.Image:
-    return Image.open(path).convert("RGBA")
+    return flood_key(Image.open(path).convert("RGBA"))
 
 
 def sticker(name: str) -> Image.Image:
-    p = ASSETS / name
-    if not p.exists():
-        p = ROOT / "stickers" / name
-    return load_rgba(p)
+    # prefer the real brand marks (already keyed) for the glass
+    if name in ("glass-hero.png", "glass-mark.png"):
+        brand = {
+            "glass-hero.png": Path("/workspace/web/public/logo.png"),
+            "glass-mark.png": Path("/workspace/web/public/logo-mark.png"),
+        }[name]
+        if brand.exists():
+            return flood_key(Image.open(brand).convert("RGBA"), thresh=16)
+    for folder in (ASSETS, ROOT / "stickers"):
+        p = folder / name
+        if p.exists():
+            return load_rgba(p)
+    return Image.new("RGBA", (8, 8), (0, 0, 0, 0))
 
 
 def fit_cover(im: Image.Image, tw: int, th: int) -> Image.Image:
@@ -150,6 +205,25 @@ def paste(dst: Image.Image, src: Image.Image, xy: tuple[int, int], opacity: floa
         src = src.copy()
         src.putalpha(a)
     dst.paste(src, xy, src)
+
+
+def caption_plate(text: str, sub: str | None = None) -> Image.Image:
+    """Dark bar so type never fights the product UI."""
+    title = text_img(text, F_MED, WHITE)
+    sub_im = text_img(sub, F_EYE, MUTED) if sub else None
+    pad_x, pad_y = 28, 18
+    w = title.width + pad_x * 2
+    h = title.height + pad_y * 2
+    if sub_im:
+        w = max(w, sub_im.width + pad_x * 2)
+        h += sub_im.height + 8
+    plate = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(plate)
+    d.rectangle((0, 0, w - 1, h - 1), fill=(0, 0, 0, 210))
+    paste(plate, title, (pad_x, pad_y))
+    if sub_im:
+        paste(plate, sub_im, (pad_x, pad_y + title.height + 6))
+    return plate
 
 
 def text_img(
@@ -261,7 +335,14 @@ def synth_score(seconds: float, sr: int = 44100) -> np.ndarray:
         i = int(at * sr)
         if i >= n:
             return
+        if i < 0:
+            sig = sig[-i:]
+            i = 0
+            if len(sig) == 0:
+                return
         sl = min(len(sig), n - i)
+        if sl <= 0:
+            return
         out[i : i + sl] += sig[:sl] * gain
 
     # kick
@@ -522,6 +603,8 @@ class Cache:
     cursor: Image.Image
     grid: Image.Image
     grain: np.ndarray
+    landing_frames: list[Path]
+    profile_frames: list[Path]
 
 
 C = Cache()
@@ -536,6 +619,32 @@ def pick_still(*names: str) -> Image.Image:
     return grid_bg()
 
 
+def extract_clip(src: Path, dest: Path, seconds: float, start: float = 1.2) -> list[Path]:
+    dest.mkdir(parents=True, exist_ok=True)
+    marker = dest / "done"
+    if not marker.exists():
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                str(start),
+                "-i",
+                str(src),
+                "-t",
+                str(seconds),
+                "-vf",
+                "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30",
+                str(dest / "f_%04d.png"),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        marker.write_text("ok")
+    return sorted(dest.glob("f_*.png"))
+
+
 def init_cache() -> None:
     C.landing = pick_still("landing.png")
     C.docs = pick_still("docs.png")
@@ -544,7 +653,7 @@ def init_cache() -> None:
     C.p2 = pick_still("profile_2.png", "board.png")
     C.board = pick_still("board.png", "profile_1.png")
     C.cli_still = pick_still("cli.png")
-    zmax = 1.22
+    zmax = 1.16
     C.landing_base = fit_cover(C.landing, int(W * zmax) + 4, int(H * zmax) + 4)
     C.docs_base = fit_cover(C.docs, int(W * zmax) + 4, int(H * zmax) + 4)
     C.login_base = fit_cover(C.login, int(W * zmax) + 4, int(H * zmax) + 4)
@@ -561,6 +670,16 @@ def init_cache() -> None:
     C.cursor = make_cursor()
     C.grid = grid_bg(20)
     C.grain = np.random.randint(-7, 8, (H, W, 1), dtype=np.int16)
+    C.landing_frames = []
+    C.profile_frames = []
+    land_vid = ROOT / "footage" / "landing.webm"
+    prof_vid = ROOT / "footage" / "profile_1.webm"
+    if land_vid.exists():
+        print("extract landing clip…")
+        C.landing_frames = extract_clip(land_vid, ROOT / "work" / "landf", 9.0, 1.4)
+    if prof_vid.exists():
+        print("extract profile clip…")
+        C.profile_frames = extract_clip(prof_vid, ROOT / "work" / "proff", 8.0, 1.6)
 
 
 def scale_sticker(im: Image.Image, h: int) -> Image.Image:
@@ -665,66 +784,54 @@ def frame_cli(t: float) -> Image.Image:
     return Image.alpha_composite(bg.convert("RGBA"), ov).convert("RGB")
 
 
+def video_or_still(
+    frames: list[Path],
+    t: float,
+    still: Image.Image,
+    base: Image.Image,
+    focus: tuple[float, float],
+    z0: float = 1.0,
+    z1: float = 1.08,
+) -> Image.Image:
+    if frames:
+        idx = min(len(frames) - 1, int(t * (len(frames) - 1)))
+        bg = Image.open(frames[idx]).convert("RGB")
+        z = lerp(z0, z1, ease_in_out(t))
+        cw, ch = int(W / z), int(H / z)
+        x0 = int(focus[0] * (W - cw))
+        y0 = int(focus[1] * (H - ch))
+        return bg.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.Resampling.LANCZOS)
+    return kenburns(still, t, z0, z1, focus, base)
+
+
 def frame_landing(t: float) -> Image.Image:
-    # start wide left, punch into the live number on the right
-    fx = lerp(0.38, 0.72, ease_in_out(clamp(t / 0.75)))
-    fy = lerp(0.48, 0.40, ease_in_out(t))
-    z0, z1 = 1.02, 1.20
-    bg = kenburns(C.landing, t, z0, z1, (fx, fy), C.landing_base)
+    focus = (0.62, 0.36)
+    bg = video_or_still(C.landing_frames, t, C.landing, C.landing_base, focus, 1.0, 1.10)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    pill = text_img("LIVE WORLDWIDE", F_EYE, MINT)
-    paste(ov, pill, (80, 80), ease_out(clamp(t / 0.2)))
-    num = text_img("18,766,467 lines", F_MED, WHITE)
-    paste(ov, num, (80, 118), ease_out(clamp((t - 0.12) / 0.2)))
-    sub = text_img("7.2B tokens   ·   $35.5K   ·   26.86 kL water", F_EYE, MUTED)
-    paste(ov, sub, (80, 176), ease_out(clamp((t - 0.22) / 0.2)))
-    # cursor walks to the command box
-    if t > 0.18:
-        p = ease_in_out(clamp((t - 0.18) / 0.45))
-        cx = int(lerp(980, 430, p))
-        cy = int(lerp(220, 620, p))
-        paste(ov, C.cursor, (cx, cy), 0.95)
-        if 0.62 < t < 0.78:
-            ring_t = (t - 0.62) / 0.16
-            ring = click_ring(int(16 + 28 * ring_t), int(180 * (1 - ring_t)))
-            paste(ov, ring, (cx - ring.width // 2 + 6, cy - ring.height // 2 + 8), 1.0)
-    drop = scale_sticker(C.drop, 130)
-    paste(ov, drop, (1720, 820), ease_out(clamp((t - 0.3) / 0.25)) * 0.85)
+    plate = caption_plate("18,766,467 lines. Live.", "7.2B tokens  ·  $35.5K  ·  26.86 kL")
+    paste(ov, plate, (64, 64), ease_out(clamp(t / 0.16)))
     return Image.alpha_composite(bg.convert("RGBA"), ov).convert("RGB")
 
 
 def frame_docs(t: float) -> Image.Image:
-    bg = kenburns(C.docs, t, 1.0, 1.14, (0.42, 0.52), C.docs_base)
+    bg = kenburns(C.docs, t, 1.0, 1.08, (0.50, 0.42), C.docs_base)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    a = ease_out(clamp(t / 0.18))
-    t1 = text_img("Git folders only.", F_MED, WHITE)
-    t2 = text_img("Comments dropped. Vendor skipped.", F_SUB, MUTED)
-    paste(ov, t1, (80, 860), a)
-    paste(ov, t2, (80, 920), a)
+    plate = caption_plate("Git folders only.", "Comments dropped. Vendor skipped.")
+    paste(ov, plate, (64, H - plate.height - 56), ease_out(clamp(t / 0.16)))
     return Image.alpha_composite(bg.convert("RGBA"), ov).convert("RGB")
 
 
 def frame_profile(t: float) -> Image.Image:
-    # first half #1, then #2
-    if t < 0.52:
-        local = t / 0.52
-        bg = kenburns(C.p1, local, 1.04, 1.18, (0.28, 0.22), C.p1_base)
-        label = "#1 of 13"
-        extra = "5.4M lines   ·   16.8M tokens"
+    if t < 0.55:
+        local = t / 0.55
+        bg = video_or_still(C.profile_frames, local, C.p1, C.p1_base, (0.5, 0.28), 1.0, 1.08)
+        plate = caption_plate("#1 on the board", "5.4M lines  ·  16.8M tokens")
     else:
-        local = (t - 0.52) / 0.48
-        bg = kenburns(C.p2, local, 1.02, 1.16, (0.30, 0.22), C.p2_base)
-        label = "Public profiles"
-        extra = "Follow. Compare. Climb."
+        local = (t - 0.55) / 0.45
+        bg = kenburns(C.p2, local, 1.0, 1.08, (0.50, 0.28), C.p2_base)
+        plate = caption_plate("Public profiles", "Follow. Compare. Climb.")
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    paste(ov, text_img(label, F_MED, MINT), (80, 80), 1.0)
-    paste(ov, text_img(extra, F_EYE, MUTED), (80, 140), 0.95)
-    if t > 0.55:
-        tok = scale_sticker(C.token, 120)
-        paste(ov, rotate(tok, 10), (1680, 140), 0.9)
-    else:
-        g = scale_sticker(C.glass_sm, 110)
-        paste(ov, g, (1700, 140), 0.92)
+    paste(ov, plate, (64, 64), 1.0)
     return Image.alpha_composite(bg.convert("RGBA"), ov).convert("RGB")
 
 
@@ -771,15 +878,15 @@ def frame_cta(t: float) -> Image.Image:
 
 SCENES = [
     # (start, end, fn)
-    (0.0, 4.2, frame_open),
-    (4.2, 8.6, frame_title),
-    (8.6, 13.6, frame_problem),
-    (13.6, 21.6, frame_cli),
-    (21.6, 28.4, frame_landing),
-    (28.4, 31.6, frame_docs),
-    (31.6, 38.4, frame_profile),
-    (38.4, 42.2, frame_privacy),
-    (42.2, 48.0, frame_cta),
+    (0.0, 3.6, frame_open),
+    (3.6, 7.4, frame_title),
+    (7.4, 11.6, frame_problem),
+    (11.6, 18.4, frame_cli),
+    (18.4, 27.2, frame_landing),
+    (27.2, 30.4, frame_docs),
+    (30.4, 38.0, frame_profile),
+    (38.0, 41.6, frame_privacy),
+    (41.6, 48.0, frame_cta),
 ]
 
 
@@ -804,7 +911,7 @@ def render_frame(i: int) -> Image.Image:
             prev_fn, prev_local = scene_at(start - 1e-3)
             prev = prev_fn(prev_local)
             a = 1 - (t - start) / fade
-            im = Image.blend(im, prev, a * 0.35)
+            im = Image.blend(im, prev, a * 0.55)
             break
     im = vignette(im, 0.22)
     # stable-ish grain (shimmer)
@@ -889,7 +996,10 @@ def main() -> None:
 
     print("score…")
     samples = synth_score(DURATION + 0.4)
-    samples = maybe_bed(samples)
+    try:
+        samples = maybe_bed(samples)
+    except Exception as exc:
+        print("bed skip", exc)
     wav = work / "score.wav"
     write_wav(wav, samples)
 
